@@ -55,7 +55,7 @@ type ItemDraft = {
   image: string;
   isCombo: boolean;
   isAvailable: boolean;
-  dietary: 'veg' | 'non-veg' | 'jain';
+  dietary: 'veg' | 'non-veg' | 'jain' | 'fasting';
   isSpecial: boolean;
   isSpicy: boolean;
 };
@@ -220,7 +220,7 @@ export default function AdminMenu() {
 
   const loadMenu = async () => {
     setIsMenuLoading(true);
-    const data = await fetchMenuItems();
+    const data = await fetchMenuItems(true);
     setItems(data);
     setIsMenuLoading(false);
   };
@@ -763,6 +763,7 @@ export default function AdminMenu() {
                     <SelectItem value="veg" className="text-xs">Pure Vegetarian</SelectItem>
                     <SelectItem value="non-veg" className="text-xs">Non-Vegetarian</SelectItem>
                     <SelectItem value="jain" className="text-xs">Jain Friendly</SelectItem>
+                    <SelectItem value="fasting" className="text-xs">Upwas / Fasting Special</SelectItem>
                   </SelectContent>
                 </Select>
               </div>

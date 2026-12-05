@@ -1,11 +1,17 @@
 import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { LogOut, Clock, ChefHat, CheckCircle, Truck, RefreshCw, PackageCheck, Volume2, VolumeX, BellRing, QrCode } from 'lucide-react';
+import { LogOut, Clock, ChefHat, CheckCircle, Truck, RefreshCw, PackageCheck, Volume2, VolumeX, BellRing, QrCode, CalendarDays, ChevronRight } from 'lucide-react';
 import { Order, fetchStaffOrders } from '@/lib/store';
 import { useProfile } from '@/hooks/use-profile';
 import { useNotifications } from '@/hooks/use-notifications';
 import OrderCard from '@/components/OrderCard';
 import CanteenStatusToggle from '@/components/CanteenStatusToggle';
+import {
+  fetchCalendarEvents,
+  getCachedCalendarEvents,
+  getCalendarAutomationState,
+  FestivalCalendarEvent,
+} from '@/lib/festival-calendar';
 import { toast } from 'sonner';
 import { supabase } from '@/integrations/supabase/client';
 
@@ -18,6 +24,18 @@ export default function StaffDashboard() {
   const [orders, setOrders] = useState<Order[]>([]);
   const [activeTab, setActiveTab] = useState<TabType>('new');
   const [isRefreshing, setIsRefreshing] = useState(false);
+  const [calendarEvents, setCalendarEvents] = useState<FestivalCalendarEvent[]>(() =>
+    getCachedCalendarEvents()
+  );
+
+  useEffect(() => {
+    fetchCalendarEvents().then(setCalendarEvents);
+    const syncCal = () => fetchCalendarEvents().then(setCalendarEvents);
+    window.addEventListener('festivalCalendarUpdated', syncCal);
+    return () => window.removeEventListener('festivalCalendarUpdated', syncCal);
+  }, []);
+
+  const calendarState = getCalendarAutomationState(calendarEvents);
 
   useEffect(() => {
     if (loading) return;
@@ -144,6 +162,39 @@ export default function StaffDashboard() {
 
           {/* Master Canteen ON/OFF Switch */}
           <CanteenStatusToggle className="mb-4" />
+
+          {/* Festival & Daily Menu Automation Strip (Staff & Admin Only) */}
+          <div
+            onClick={() => navigate('/admin/calendar')}
+            className="mb-4 rounded-2xl border border-amber-500/30 bg-amber-500/5 hover:bg-amber-500/10 p-3 sm:p-3.5 transition-all cursor-pointer flex items-center justify-between gap-3"
+          >
+            <div className="flex items-start sm:items-center gap-3 min-w-0">
+              <div className="w-9 h-9 rounded-xl bg-amber-500/15 text-amber-600 dark:text-amber-400 flex items-center justify-center flex-shrink-0">
+                <CalendarDays className="w-4 h-4 sm:w-5 sm:h-5" />
+              </div>
+              <div className="min-w-0">
+                <div className="flex items-center gap-2 flex-wrap">
+                  <span className="text-xs sm:text-sm font-extrabold text-foreground truncate">
+                    {calendarState.activeModeLabel}
+                  </span>
+                  {calendarState.upcomingEvents[0] && (
+                    <span className="text-[10px] font-bold bg-amber-500 text-white px-2 py-0.5 rounded-full whitespace-nowrap">
+                      Next: {calendarState.upcomingEvents[0].title} (in {calendarState.upcomingEvents[0].daysUntil}d)
+                    </span>
+                  )}
+                </div>
+                <p className="text-[11px] text-muted-foreground truncate mt-0.5">
+                  {calendarState.activeEvents[0]?.kitchenPrepNotes ||
+                    calendarState.upcomingEvents[0]?.kitchenPrepNotes ||
+                    'Daily menu updates automatically based on festival calendar schedule'}
+                </p>
+              </div>
+            </div>
+            <div className="flex items-center gap-1 text-xs font-bold text-primary flex-shrink-0">
+              <span className="hidden sm:inline">Calendar</span>
+              <ChevronRight className="w-4 h-4" />
+            </div>
+          </div>
 
           {/* Stats Bar */}
           <div className="grid grid-cols-3 gap-2 sm:gap-4 bg-muted/50 p-2 sm:p-3 rounded-2xl border border-border/60 mb-4">

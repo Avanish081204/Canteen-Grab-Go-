@@ -1,5 +1,10 @@
 import { useState, useEffect } from 'react';
 import { supabase } from '@/integrations/supabase/client';
+import {
+  fetchCalendarEvents,
+  getCachedCalendarEvents,
+  getCalendarAutomationState,
+} from '@/lib/festival-calendar';
 
 export interface KitchenStatus {
   activeCount: number;
@@ -31,6 +36,26 @@ export function isWithinOperatingHours(): boolean {
 
 // ── Fetch current Canteen ON/OFF status ────────────────────────────────
 export async function fetchCanteenStatus(): Promise<{ isOpen: boolean; reason: string }> {
+  // Check scheduled calendar holiday closure first
+  try {
+    const calendarEvents = await fetchCalendarEvents();
+    const calState = getCalendarAutomationState(calendarEvents);
+    if (calState.isHolidayClosed) {
+      return {
+        isOpen: false,
+        reason: calState.closedReason || 'Canteen closed for scheduled holiday',
+      };
+    }
+  } catch {
+    const calState = getCalendarAutomationState(getCachedCalendarEvents());
+    if (calState.isHolidayClosed) {
+      return {
+        isOpen: false,
+        reason: calState.closedReason || 'Canteen closed for scheduled holiday',
+      };
+    }
+  }
+
   try {
     const { data, error } = await supabase
       .from('canteen_settings')
@@ -180,6 +205,10 @@ export function useKitchenStatus(): KitchenStatus {
       }
     };
     window.addEventListener('canteen-status-change', handleLocalStatusChange);
+    const handleCalendarChange = () => {
+      checkCanteenStatus();
+    };
+    window.addEventListener('festivalCalendarUpdated', handleCalendarChange);
 
     // 4. Realtime subscription to canteen_settings table
     const settingsChannel = supabase
@@ -196,6 +225,10 @@ export function useKitchenStatus(): KitchenStatus {
               localStorage.setItem('canteen_is_open_override', val.isOpen ? 'open' : 'closed');
             }
           }
+          if (payload.new && payload.new.key === 'festival_calendar_events') {
+            checkCanteenStatus();
+            window.dispatchEvent(new Event('menuUpdated'));
+          }
         }
       )
       .on('broadcast', { event: 'canteen_status_updated' }, (data: any) => {
@@ -203,6 +236,10 @@ export function useKitchenStatus(): KitchenStatus {
           setIsOpen(data.payload.isOpen);
           if (data.payload.reason) setClosedReason(data.payload.reason);
         }
+      })
+      .on('broadcast', { event: 'festival_calendar_updated' }, () => {
+        checkCanteenStatus();
+        window.dispatchEvent(new Event('menuUpdated'));
       })
       .subscribe();
 
@@ -224,6 +261,7 @@ export function useKitchenStatus(): KitchenStatus {
     return () => {
       isMounted = false;
       window.removeEventListener('canteen-status-change', handleLocalStatusChange);
+      window.removeEventListener('festivalCalendarUpdated', handleCalendarChange);
       supabase.removeChannel(settingsChannel);
       supabase.removeChannel(ordersChannel);
       clearInterval(interval);

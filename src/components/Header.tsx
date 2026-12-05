@@ -19,6 +19,7 @@ import {
   LogOut,
   Clock,
   QrCode,
+  CalendarDays,
 } from 'lucide-react';
 import { getCart } from '@/lib/store';
 import { useEffect, useState } from 'react';
@@ -318,6 +319,16 @@ export default function Header() {
                           >
                             <UtensilsCrossed className="w-3.5 h-3.5 text-primary" />
                             <span>Menu &amp; Dish Control</span>
+                          </Link>
+                        </DropdownMenuItem>
+
+                        <DropdownMenuItem asChild>
+                          <Link
+                            to="/admin/calendar"
+                            className="flex items-center gap-2.5 px-2.5 py-2 text-xs font-semibold rounded-xl cursor-pointer hover:bg-muted"
+                          >
+                            <CalendarDays className="w-3.5 h-3.5 text-amber-500" />
+                            <span>Festival &amp; Menu Calendar</span>
                           </Link>
                         </DropdownMenuItem>
 

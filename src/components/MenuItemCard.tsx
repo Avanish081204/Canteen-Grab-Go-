@@ -111,7 +111,7 @@ export default function MenuItemCard({ item, onCartUpdate }: MenuItemCardProps) 
           {/* Top-Left: Dietary Icon & Special Ribbon */}
           <div className="absolute top-2.5 left-2.5 z-10 flex flex-col gap-1 items-start">
             <div className="flex items-center gap-1.5">
-              {/* Veg / Non-Veg / Jain Square Dot Indicator */}
+              {/* Veg / Non-Veg / Jain / Fasting Square Dot Indicator */}
               {item.dietary && (
                 <div
                   className={`w-4 h-4 bg-white/95 backdrop-blur-md rounded-md border-2 ${
@@ -119,12 +119,24 @@ export default function MenuItemCard({ item, onCartUpdate }: MenuItemCardProps) 
                       ? 'border-emerald-600'
                       : item.dietary === 'jain'
                       ? 'border-teal-500'
+                      : item.dietary === 'fasting'
+                      ? 'border-amber-500'
                       : 'border-rose-600'
                   } flex items-center justify-center shadow-md`}
-                  title={item.dietary === 'jain' ? 'Jain Friendly' : item.dietary === 'veg' ? 'Pure Veg' : 'Non-Veg'}
+                  title={
+                    item.dietary === 'jain'
+                      ? 'Jain Friendly'
+                      : item.dietary === 'fasting'
+                      ? 'Upwas / Fasting Special'
+                      : item.dietary === 'veg'
+                      ? 'Pure Veg'
+                      : 'Non-Veg'
+                  }
                 >
                   {item.dietary === 'jain' ? (
                     <span className="text-[8px] font-black text-teal-600 leading-none">J</span>
+                  ) : item.dietary === 'fasting' ? (
+                    <span className="text-[8px] font-black text-amber-600 leading-none">V</span>
                   ) : (
                     <div
                       className={`w-1.5 h-1.5 rounded-full ${

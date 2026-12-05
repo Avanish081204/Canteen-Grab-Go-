@@ -93,9 +93,15 @@ export default function Index() {
   };
 
   useEffect(() => {
-    fetchMenuItems().then(items => {
-      setAllItems(items);
-    });
+    const loadMenu = () => {
+      fetchMenuItems().then(items => {
+        setAllItems(items);
+      });
+    };
+    loadMenu();
+
+    window.addEventListener('menuUpdated', loadMenu);
+    window.addEventListener('festivalCalendarUpdated', loadMenu);
 
     fetchStaffOrders().then(orders => {
       const ready = orders
@@ -104,6 +110,11 @@ export default function Index() {
         .slice(0, 4);
       setReadyTokens(ready);
     });
+
+    return () => {
+      window.removeEventListener('menuUpdated', loadMenu);
+      window.removeEventListener('festivalCalendarUpdated', loadMenu);
+    };
   }, []);
 
   const handleOrderTypeChange = (type: OrderType) => {
@@ -137,7 +148,14 @@ export default function Index() {
 
     // Tab filter
     if (activeTab === 'specials' && !item.isSpecial) return false;
-    if (activeTab === 'veg' && item.dietary !== 'veg' && item.dietary !== 'jain') return false;
+    if (
+      activeTab === 'veg' &&
+      item.dietary !== 'veg' &&
+      item.dietary !== 'jain' &&
+      item.dietary !== 'fasting'
+    ) {
+      return false;
+    }
     if (activeTab === 'under50' && item.price > 50) return false;
 
     return true;

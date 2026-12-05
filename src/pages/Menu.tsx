@@ -67,8 +67,10 @@ export default function Menu() {
     };
     
     window.addEventListener('menuUpdated', syncMenu);
+    window.addEventListener('festivalCalendarUpdated', syncMenu);
     return () => {
       window.removeEventListener('menuUpdated', syncMenu);
+      window.removeEventListener('festivalCalendarUpdated', syncMenu);
     };
   }, []);
 
@@ -88,7 +90,7 @@ export default function Menu() {
       (selectedCategory === 'Combos' && Boolean(item.isCombo));
     
     let matchesDietary = true;
-    if (dietaryFilter === 'veg') matchesDietary = item.dietary === 'veg';
+    if (dietaryFilter === 'veg') matchesDietary = item.dietary === 'veg' || item.dietary === 'fasting';
     else if (dietaryFilter === 'non-veg') matchesDietary = item.dietary === 'non-veg';
     else if (dietaryFilter === 'jain') matchesDietary = item.dietary === 'jain';
     else if (dietaryFilter === 'spicy') matchesDietary = Boolean(item.isSpicy);

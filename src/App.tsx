@@ -19,6 +19,7 @@ import AdminInventory from "./pages/AdminInventory";
 import AdminAnalytics from "./pages/AdminAnalytics";
 import AdminCoupons from "./pages/AdminCoupons";
 import AdminUsers from "./pages/AdminUsers";
+import AdminCalendar from "./pages/AdminCalendar";
 import TrackOrder from "./pages/TrackOrder";
 import CanteenQR from "./pages/CanteenQR";
 import Login from "./pages/Login";
@@ -110,6 +111,22 @@ const App = () => (
               element={
                 <ProtectedRoute allowedRoles={['admin']}>
                   <AdminUsers />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/admin/calendar"
+              element={
+                <ProtectedRoute allowedRoles={['admin', 'staff']}>
+                  <AdminCalendar />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/staff/calendar"
+              element={
+                <ProtectedRoute allowedRoles={['admin', 'staff']}>
+                  <AdminCalendar />
                 </ProtectedRoute>
               }
             />

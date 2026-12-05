@@ -1,6 +1,10 @@
 import { supabase } from '@/integrations/supabase/client';
 import { getApiUrl } from '@/lib/api-config';
 import { decrementStockForOrder } from '@/lib/inventory';
+import {
+  fetchCalendarEvents,
+  applyCalendarRulesToMenu,
+} from '@/lib/festival-calendar';
 
 // Types
 export type OrderType = 'dine-in' | 'take-away' | 'staff-delivery';
@@ -15,7 +19,7 @@ export interface MenuItem {
   description: string;
   isCombo?: boolean;
   isAvailable: boolean;
-  dietary?: 'veg' | 'non-veg' | 'jain';
+  dietary?: 'veg' | 'non-veg' | 'jain' | 'fasting';
   isSpecial?: boolean;
   isSpicy?: boolean;
   prepTimeMinutes?: number;
@@ -103,6 +107,12 @@ export const menuItems: MenuItem[] = [
   { id: '26', name: 'Snack Attack Trio Combo', price: 50, category: 'Combos', image: 'https://images.unsplash.com/photo-1601050690597-df0568f70950?auto=format&fit=crop&w=800&q=80', description: '2 Crispy Golden Samosas, authentic Bombay Vada Pav and a hot Cutting Masala Chai', isCombo: true, isAvailable: true, dietary: 'veg', isSpicy: true, prepTimeMinutes: 5, calories: 510 },
   { id: '27', name: 'Grilled Club & Fries Combo', price: 95, category: 'Combos', image: 'https://images.unsplash.com/photo-1528735602780-2552fd46c7af?auto=format&fit=crop&w=800&q=80', description: 'Triple-layered toasted Cheese Club Sandwich with salted French Fries and Lemonade', isCombo: true, isAvailable: true, dietary: 'jain', isSpecial: true, prepTimeMinutes: 9, calories: 640, customizable: true },
   { id: '28', name: 'Mini Chinese Box Combo', price: 110, category: 'Combos', image: 'https://images.unsplash.com/photo-1603133872878-684f208fb84b?auto=format&fit=crop&w=800&q=80', description: 'Wok tossed Veg Fried Rice served with 2 crispy Spring Rolls and a chilled beverage', isCombo: true, isAvailable: true, dietary: 'veg', isSpicy: true, prepTimeMinutes: 10, calories: 580, customizable: true },
+
+  // Fasting / Vrat Specials (Auto-activated on Navratri, Shivratri, Ekadashi & Fasting calendar days)
+  { id: '29', name: 'Sabudana Khichdi (Vrat)', price: 45, category: 'Snacks', image: 'https://images.unsplash.com/photo-1585937421612-70a008356fbe?auto=format&fit=crop&w=800&q=80', description: 'Soft soaked sabudana pearls tossed with roasted peanuts, sendha namak & fresh coriander', isAvailable: false, dietary: 'fasting', isSpecial: true, prepTimeMinutes: 6, calories: 320 },
+  { id: '30', name: 'Crispy Sabudana Vada (2 pcs)', price: 40, category: 'Snacks', image: 'https://images.unsplash.com/photo-1601050690597-df0568f70950?auto=format&fit=crop&w=800&q=80', description: 'Golden fried fasting sago & potato cutlets served with sweet curd peanut chutney', isAvailable: false, dietary: 'fasting', isSpecial: true, prepTimeMinutes: 7, calories: 290 },
+  { id: '31', name: 'Fresh Fruit & Dryfruit Bowl', price: 55, category: 'Snacks', image: 'https://images.unsplash.com/photo-1623065422902-30a2d299bbe4?auto=format&fit=crop&w=800&q=80', description: 'Chilled seasonal fruits topped with honey, almonds & raisins — ideal for Upwas', isAvailable: false, dietary: 'fasting', prepTimeMinutes: 4, calories: 210 },
+  { id: '32', name: 'Sweet Kesariya Lassi', price: 35, category: 'Cold Drinks', image: 'https://images.unsplash.com/photo-1517701604599-bb29b565090c?auto=format&fit=crop&w=800&q=80', description: 'Thick creamy chilled Punjabi curd lassi flavored with saffron & cardamom', isAvailable: false, dietary: 'fasting', isSpecial: true, prepTimeMinutes: 3, calories: 240 },
 ];
 
 export const categories = ['All', 'Snacks', 'Sandwich/Burger', 'Chinese', 'Meals', 'Cold Drinks', 'Combos'];
@@ -686,7 +696,9 @@ export function getOrderByToken(token: string): Order | undefined {
 }
 
 // Menu Supabase API functions
-export async function fetchMenuItems(): Promise<MenuItem[]> {
+export async function fetchMenuItems(rawForAdmin: boolean = false): Promise<MenuItem[]> {
+  let rawItems: MenuItem[] = menuItems;
+
   try {
     const { data, error } = await supabase
       .from('menu_items')
@@ -714,14 +726,22 @@ export async function fetchMenuItems(): Promise<MenuItem[]> {
       // Merge built-in combos & local menu items that aren't yet in the database
       const dbNames = new Set(dbItems.map((i) => i.name.toLowerCase()));
       const missingLocalItems = menuItems.filter((i) => !dbNames.has(i.name.toLowerCase()));
-      return [...dbItems, ...missingLocalItems];
+      rawItems = [...dbItems, ...missingLocalItems];
     }
   } catch (err) {
     console.error('Error fetching menu items:', err);
   }
 
-  // Fallback to local full menuItems
-  return menuItems;
+  if (rawForAdmin) {
+    return rawItems;
+  }
+
+  try {
+    const events = await fetchCalendarEvents();
+    return applyCalendarRulesToMenu(rawItems, events);
+  } catch {
+    return applyCalendarRulesToMenu(rawItems);
+  }
 }
 
 export async function addMenuItem(item: Omit<MenuItem, "id">): Promise<MenuItem | null> {

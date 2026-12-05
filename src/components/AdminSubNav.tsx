@@ -1,6 +1,7 @@
 import { Link, useLocation, useNavigate } from 'react-router-dom';
-import { ArrowLeft, UtensilsCrossed, Package, TrendingUp, Tag, ChefHat, Sparkles, Users } from 'lucide-react';
+import { ArrowLeft, UtensilsCrossed, Package, TrendingUp, Tag, ChefHat, CalendarDays, Users } from 'lucide-react';
 import React from 'react';
+import { useProfile } from '@/hooks/use-profile';
 
 interface AdminSubNavProps {
   title: string;
@@ -11,15 +12,21 @@ interface AdminSubNavProps {
 export default function AdminSubNav({ title, icon, children }: AdminSubNavProps) {
   const location = useLocation();
   const navigate = useNavigate();
+  const { role } = useProfile();
 
-  const navItems = [
-    { path: '/admin/menu', label: 'Menu & Orders', icon: UtensilsCrossed },
-    { path: '/admin/inventory', label: 'Inventory', icon: Package },
-    { path: '/admin/analytics', label: 'Analytics', icon: TrendingUp },
-    { path: '/admin/coupons', label: 'Coupons', icon: Tag },
-    { path: '/admin/users', label: 'Users & Roles', icon: Users },
-    { path: '/staff/dashboard', label: 'Kitchen Display', icon: ChefHat },
+  const allNavItems = [
+    { path: '/admin/menu', label: 'Menu & Orders', icon: UtensilsCrossed, staffAllowed: false },
+    { path: '/admin/calendar', label: 'Festival Calendar', icon: CalendarDays, staffAllowed: true },
+    { path: '/admin/inventory', label: 'Inventory', icon: Package, staffAllowed: false },
+    { path: '/admin/analytics', label: 'Analytics', icon: TrendingUp, staffAllowed: false },
+    { path: '/admin/coupons', label: 'Coupons', icon: Tag, staffAllowed: false },
+    { path: '/admin/users', label: 'Users & Roles', icon: Users, staffAllowed: false },
+    { path: '/staff/dashboard', label: 'Kitchen Display', icon: ChefHat, staffAllowed: true },
   ];
+
+  const navItems = role === 'admin'
+    ? allNavItems
+    : allNavItems.filter((item) => item.staffAllowed);
 
   const isActive = (path: string) => location.pathname === path;
 
