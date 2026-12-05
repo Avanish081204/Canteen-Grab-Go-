@@ -51,8 +51,9 @@ export interface CalendarAutomationState {
   activeModeLabel: string;
 }
 
-const CALENDAR_STORAGE_KEY = 'canteen_festival_calendar_v2';
+const CALENDAR_STORAGE_KEY = 'canteen_festival_calendar_v3';
 const SETTINGS_KEY = 'festival_calendar_events';
+const CATALOG_VERSION = 3;
 
 /** Format a Date as local YYYY-MM-DD (avoids IST midnight UTC shift). */
 export function toLocalDateString(date: Date = new Date()): string {
@@ -225,191 +226,565 @@ function normalizeEvent(raw: any): FestivalCalendarEvent {
 
 function buildDefaultFestivalEvents(): FestivalCalendarEvent[] {
   const nowIso = new Date().toISOString();
+  const make = (
+    id: string,
+    title: string,
+    startDate: string,
+    endDate: string,
+    category: FestivalCategory,
+    dietaryRule: CalendarDietaryRule,
+    normalSnacksQtyPercent: number,
+    nonVegQtyPercent: number,
+    enableFastingMenu: boolean,
+    expectedCrowdImpact: string,
+    kitchenPrepNotes: string,
+    featuredItemIds: string[] = []
+  ): FestivalCalendarEvent => ({
+    id,
+    title,
+    startDate,
+    endDate,
+    category,
+    dietaryRule,
+    nonVegQtyPercent,
+    normalSnacksQtyPercent,
+    hideNonVeg: false,
+    enableFastingMenu,
+    featuredItemIds,
+    pausedItemIds: [],
+    kitchenPrepNotes,
+    expectedCrowdImpact,
+    isActive: true,
+    updatedAt: nowIso,
+  });
+
   return [
-    {
-      id: 'fest_mokshada_ekadashi_2026',
-      title: 'Mokshada Ekadashi (Reduced Snacks + Vrat)',
-      startDate: '2026-12-20',
-      endDate: '2026-12-20',
-      category: 'fasting',
-      dietaryRule: 'fasting-vrat',
-      nonVegQtyPercent: 20,
-      normalSnacksQtyPercent: 55,
-      hideNonVeg: false,
-      enableFastingMenu: true,
-      featuredItemIds: ['29', '30', '31', '32'],
-      pausedItemIds: [],
-      kitchenPrepNotes:
-        'Keep normal snacks on menu at 55% daily qty and Non-Veg at 20% qty. Auto-enable Sabudana Khichdi, Vada, Fruit Bowl & Lassi.',
-      expectedCrowdImpact: 'Many students fast — reduced regular batch prevents leftover waste',
-      isActive: true,
-      updatedAt: nowIso,
-    },
-    {
-      id: 'fest_christmas_holiday_2026',
-      title: 'Christmas Gazetted Holiday',
-      startDate: '2026-12-25',
-      endDate: '2026-12-25',
-      category: 'holiday',
-      dietaryRule: 'closed-holiday',
-      nonVegQtyPercent: 0,
-      normalSnacksQtyPercent: 0,
-      hideNonVeg: false,
-      enableFastingMenu: false,
-      featuredItemIds: [],
-      pausedItemIds: [],
-      kitchenPrepNotes: 'College closed for Christmas. Keep perishables inventory at zero.',
-      expectedCrowdImpact: 'Campus Holiday — Canteen Closed',
-      isActive: true,
-      updatedAt: nowIso,
-    },
-    {
-      id: 'fest_makar_sankranti_2027',
-      title: 'Makar Sankranti Festive Menu',
-      startDate: '2027-01-14',
-      endDate: '2027-01-14',
-      category: 'festival',
-      dietaryRule: 'reduced-qty',
-      nonVegQtyPercent: 25,
-      normalSnacksQtyPercent: 75,
-      hideNonVeg: false,
-      enableFastingMenu: false,
-      featuredItemIds: ['13', '25', '19'],
-      pausedItemIds: [],
-      kitchenPrepNotes: 'Keep normal snacks at 75% qty and Non-Veg at 25% qty; highlight Veg Thali & Masala Chai.',
-      expectedCrowdImpact: '85% Pure Veg preference',
-      isActive: true,
-      updatedAt: nowIso,
-    },
-    {
-      id: 'fest_republic_day_2027',
-      title: 'Republic Day Holiday',
-      startDate: '2027-01-26',
-      endDate: '2027-01-26',
-      category: 'holiday',
-      dietaryRule: 'closed-holiday',
-      nonVegQtyPercent: 0,
-      normalSnacksQtyPercent: 0,
-      hideNonVeg: false,
-      enableFastingMenu: false,
-      featuredItemIds: [],
-      pausedItemIds: [],
-      kitchenPrepNotes: 'National holiday — canteen automatically marked closed.',
-      expectedCrowdImpact: 'College Holiday',
-      isActive: true,
-      updatedAt: nowIso,
-    },
-    {
-      id: 'fest_mahashivratri_2027',
-      title: 'Maha Shivratri (Upwas + Reduced Snacks Qty)',
-      startDate: '2027-03-06',
-      endDate: '2027-03-06',
-      category: 'fasting',
-      dietaryRule: 'fasting-vrat',
-      nonVegQtyPercent: 15,
-      normalSnacksQtyPercent: 50,
-      hideNonVeg: false,
-      enableFastingMenu: true,
-      featuredItemIds: ['29', '30', '31', '32'],
-      pausedItemIds: [],
-      kitchenPrepNotes:
-        'Keep normal snacks at 50% daily qty & Non-Veg at 15% qty instead of removing them. Prep Sabudana Khichdi & Vada.',
-      expectedCrowdImpact: '90% students observe fast / Pure Veg',
-      isActive: true,
-      updatedAt: nowIso,
-    },
-    {
-      id: 'fest_holi_2027',
-      title: 'Holi & Dhulivandan Campus Break',
-      startDate: '2027-03-22',
-      endDate: '2027-03-22',
-      category: 'holiday',
-      dietaryRule: 'closed-holiday',
-      nonVegQtyPercent: 0,
-      normalSnacksQtyPercent: 0,
-      hideNonVeg: false,
-      enableFastingMenu: false,
-      featuredItemIds: [],
-      pausedItemIds: [],
-      kitchenPrepNotes: 'Holi festival holiday — zero fresh stock purchase required.',
-      expectedCrowdImpact: 'Campus Holiday',
-      isActive: true,
-      updatedAt: nowIso,
-    },
-    {
-      id: 'fest_chaitra_navratri_2027',
-      title: 'Chaitra Navratri (9 Days • Reduced Qty + Vrat)',
-      startDate: '2027-04-07',
-      endDate: '2027-04-15',
-      category: 'fasting',
-      dietaryRule: 'fasting-vrat',
-      nonVegQtyPercent: 20,
-      normalSnacksQtyPercent: 55,
-      hideNonVeg: false,
-      enableFastingMenu: true,
-      featuredItemIds: ['29', '30', '31', '32', '13'],
-      pausedItemIds: [],
-      kitchenPrepNotes:
-        '9-day Navratri schedule: Normal snacks kept at 55% daily qty, Non-Veg kept at 20% qty, Vrat dishes auto-enabled.',
-      expectedCrowdImpact: '90%+ prefer Veg/Vrat — reduced qty eliminates waste',
-      isActive: true,
-      updatedAt: nowIso,
-    },
-    {
-      id: 'fest_ganesh_chaturthi_2027',
-      title: 'Ganesh Chaturthi Festive Balanced Qty',
-      startDate: '2027-09-04',
-      endDate: '2027-09-08',
-      category: 'festival',
-      dietaryRule: 'reduced-qty',
-      nonVegQtyPercent: 25,
-      normalSnacksQtyPercent: 80,
-      hideNonVeg: false,
-      enableFastingMenu: true,
-      featuredItemIds: ['1', '2', '4', '13', '25'],
-      pausedItemIds: [],
-      kitchenPrepNotes: 'Keep snacks at 80% & Non-Veg at 25% daily qty during Ganeshotsav.',
-      expectedCrowdImpact: '90% Pure Veg preference across campus',
-      isActive: true,
-      updatedAt: nowIso,
-    },
-    {
-      id: 'fest_sharad_navratri_2027',
-      title: 'Sharad Navratri (9 Days • Reduced Qty + Vrat)',
-      startDate: '2027-09-30',
-      endDate: '2027-10-08',
-      category: 'fasting',
-      dietaryRule: 'fasting-vrat',
-      nonVegQtyPercent: 20,
-      normalSnacksQtyPercent: 55,
-      hideNonVeg: false,
-      enableFastingMenu: true,
-      featuredItemIds: ['29', '30', '31', '32', '13'],
-      pausedItemIds: [],
-      kitchenPrepNotes:
-        'Major 9-day Navratri: Normal snacks at 55% qty, Non-Veg at 20% qty, Vrat items live daily.',
-      expectedCrowdImpact: '92% students eat Pure Veg or Upwas food',
-      isActive: true,
-      updatedAt: nowIso,
-    },
-    {
-      id: 'fest_diwali_2027',
-      title: 'Diwali Vacation Break',
-      startDate: '2027-10-28',
-      endDate: '2027-11-01',
-      category: 'holiday',
-      dietaryRule: 'closed-holiday',
-      nonVegQtyPercent: 0,
-      normalSnacksQtyPercent: 0,
-      hideNonVeg: false,
-      enableFastingMenu: false,
-      featuredItemIds: [],
-      pausedItemIds: [],
-      kitchenPrepNotes: 'Diwali campus vacation — canteen automatically closed.',
-      expectedCrowdImpact: 'Campus Vacation — Closed',
-      isActive: true,
-      updatedAt: nowIso,
-    },
+    // ── December 2026 ─────────────────────────────────────────────────────
+    make(
+      'fest_mokshada_ekadashi_2026',
+      'Mokshada Ekadashi & Gita Jayanti (Vrat + Reduced Qty)',
+      '2026-12-20',
+      '2026-12-20',
+      'fasting',
+      'fasting-vrat',
+      55,
+      20,
+      true,
+      'Many students & faculty fast — keep normal snacks at 55% & Non-Veg at 20% batch',
+      'Keep Samosa/Vada Pav at 55% qty & Non-Veg at 20% qty. Auto-enable Sabudana Khichdi, Vada, Fruit Bowl & Lassi.',
+      ['29', '30', '31', '32']
+    ),
+    make(
+      'fest_christmas_holiday_2026',
+      'Christmas Day (Campus Holiday)',
+      '2026-12-25',
+      '2026-12-25',
+      'holiday',
+      'closed-holiday',
+      0,
+      0,
+      false,
+      'Campus closed for Christmas — zero canteen rush',
+      'College closed for Christmas. Keep perishables inventory at zero.'
+    ),
+    make(
+      'fest_new_year_eve_2026',
+      'New Year Eve & Year-End Light Attendance',
+      '2026-12-31',
+      '2027-01-01',
+      'campus-event',
+      'reduced-qty',
+      50,
+      35,
+      false,
+      'Lower college attendance during New Year transition',
+      'Keep all regular snacks & meals live on menu at 50% batch and Non-Veg at 35% batch to avoid leftover waste.'
+    ),
+
+    // ── January 2027 ──────────────────────────────────────────────────────
+    make(
+      'fest_lohri_makar_sankranti_2027',
+      'Lohri, Makar Sankranti & Pongal Festive Menu',
+      '2027-01-13',
+      '2027-01-14',
+      'festival',
+      'reduced-qty',
+      75,
+      25,
+      false,
+      '85% students prefer Pure Veg snacks, Chikki & festive meals',
+      'Keep normal snacks at 75% qty and Non-Veg at 25% qty; highlight Veg Thali, Samosa & Masala Chai.',
+      ['13', '25', '19']
+    ),
+    make(
+      'fest_republic_day_2027',
+      'Republic Day (National Holiday)',
+      '2027-01-26',
+      '2027-01-26',
+      'holiday',
+      'closed-holiday',
+      0,
+      0,
+      false,
+      'National holiday — college closed',
+      'National holiday — canteen automatically marked closed.'
+    ),
+
+    // ── February 2027 ─────────────────────────────────────────────────────
+    make(
+      'fest_vasant_panchami_2027',
+      'Vasant Panchami (Saraswati Puja)',
+      '2027-02-11',
+      '2027-02-11',
+      'festival',
+      'reduced-qty',
+      80,
+      25,
+      false,
+      'Campus Saraswati Puja & yellow sweet demand; reduced non-veg batch',
+      'Keep normal snacks at 80% qty, Non-Veg at 25% qty, highlight Thali & Kesariya beverages.',
+      ['13', '25']
+    ),
+    make(
+      'fest_shivaji_jayanti_2027',
+      'Chhatrapati Shivaji Maharaj Jayanti (Maharashtra)',
+      '2027-02-19',
+      '2027-02-19',
+      'campus-event',
+      'reduced-qty',
+      70,
+      35,
+      false,
+      'Maharashtra state public holiday / campus cultural observance',
+      'Adjusted attendance batch: normal snacks 70% qty & Non-Veg 35% qty.'
+    ),
+
+    // ── March 2027 ────────────────────────────────────────────────────────
+    make(
+      'fest_mahashivratri_2027',
+      'Maha Shivratri (Upwas + Reduced Snacks Qty)',
+      '2027-03-06',
+      '2027-03-06',
+      'fasting',
+      'fasting-vrat',
+      50,
+      15,
+      true,
+      '90% students observe Upwas / Pure Veg — heavy Vrat snack demand',
+      'Keep normal snacks at 50% qty & Non-Veg at 15% qty instead of removing them. Prep extra Sabudana Khichdi, Vada & Lassi.',
+      ['29', '30', '31', '32']
+    ),
+    make(
+      'fest_eid_ul_fitr_2027',
+      'Eid al-Fitr / Ramzan Eid (Gazetted Holiday)',
+      '2027-03-10',
+      '2027-03-10',
+      'holiday',
+      'closed-holiday',
+      0,
+      0,
+      false,
+      'Campus holiday for Eid-ul-Fitr (subject to moon sighting)',
+      'Gazetted holiday — canteen automatically paused for the day.'
+    ),
+    make(
+      'fest_holi_2027',
+      'Holika Dahan & Holi / Dhulivandan Break',
+      '2027-03-21',
+      '2027-03-22',
+      'holiday',
+      'closed-holiday',
+      0,
+      0,
+      false,
+      'Holi campus holiday — zero fresh stock needed',
+      'Holi festival holiday — zero perishable raw material purchase required.'
+    ),
+    make(
+      'fest_good_friday_2027',
+      'Good Friday (Campus Holiday)',
+      '2027-03-26',
+      '2027-03-26',
+      'holiday',
+      'closed-holiday',
+      0,
+      0,
+      false,
+      'Public holiday — campus closed',
+      'Good Friday holiday — canteen automatically marked closed.'
+    ),
+
+    // ── April 2027 ────────────────────────────────────────────────────────
+    make(
+      'fest_chaitra_navratri_gudi_padwa_2027',
+      'Gudi Padwa, Ugadi & Chaitra Navratri to Ram Navami (9 Days)',
+      '2027-04-07',
+      '2027-04-15',
+      'fasting',
+      'fasting-vrat',
+      55,
+      20,
+      true,
+      '90%+ prefer Veg/Vrat — normal snacks & non-veg kept in reduced quantity',
+      'Keep normal snacks live at 55% qty & Non-Veg at 20% qty daily. Auto-enable Vrat specials across all 9 days till Ram Navami.',
+      ['29', '30', '31', '32', '13']
+    ),
+    make(
+      'fest_ambedkar_jayanti_2027',
+      'Dr. B.R. Ambedkar Jayanti Observance',
+      '2027-04-14',
+      '2027-04-14',
+      'campus-event',
+      'reduced-qty',
+      70,
+      30,
+      false,
+      'Lower college attendance on Ambedkar Jayanti',
+      'Keep snacks at 70% & Non-Veg at 30% qty to match campus turnout.'
+    ),
+    make(
+      'fest_mahavir_jayanti_2027',
+      'Mahavir Jayanti (Jain & Pure Veg Focus)',
+      '2027-04-19',
+      '2027-04-19',
+      'fasting',
+      'jain-only',
+      65,
+      15,
+      false,
+      'High Jain Friendly & Pure Veg demand; minimal non-veg batch',
+      'Keep normal snacks at 65% qty & Non-Veg at 15% qty. Highlight Jain French Fries, Grilled Sandwich & Shakes.',
+      ['3', '7', '16', '17', '18', '27']
+    ),
+    make(
+      'fest_hanuman_jayanti_2027',
+      'Hanuman Jayanti (Pure Veg + Vrat Batch)',
+      '2027-04-20',
+      '2027-04-20',
+      'fasting',
+      'fasting-vrat',
+      65,
+      15,
+      true,
+      'High Pure Veg & Tuesday/Purnima fasting orders',
+      'Keep normal snacks at 65% qty, Non-Veg at 15% qty, and Vrat snacks/Lassi available.',
+      ['29', '30', '32']
+    ),
+
+    // ── May 2027 ──────────────────────────────────────────────────────────
+    make(
+      'fest_maharashtra_day_2027',
+      'Maharashtra Day & Labour Day (Holiday)',
+      '2027-05-01',
+      '2027-05-01',
+      'holiday',
+      'closed-holiday',
+      0,
+      0,
+      false,
+      'State holiday — campus closed',
+      'Maharashtra Day holiday — canteen marked closed.'
+    ),
+    make(
+      'fest_eid_ul_adha_2027',
+      'Eid al-Adha / Bakrid (Gazetted Holiday)',
+      '2027-05-16',
+      '2027-05-16',
+      'holiday',
+      'closed-holiday',
+      0,
+      0,
+      false,
+      'Bakrid festival holiday (tentative moon sighting)',
+      'Gazetted holiday — canteen automatically paused.'
+    ),
+    make(
+      'fest_buddha_purnima_2027',
+      'Buddha Purnima (Satvik & Reduced Non-Veg)',
+      '2027-05-20',
+      '2027-05-20',
+      'festival',
+      'reduced-qty',
+      70,
+      20,
+      false,
+      'Peaceful Satvik/Veg preference on Buddha Purnima',
+      'Keep normal snacks at 70% qty and Non-Veg at 20% qty.'
+    ),
+
+    // ── June 2027 ─────────────────────────────────────────────────────────
+    make(
+      'fest_muharram_2027',
+      'Muharram / Ashura (Public Holiday)',
+      '2027-06-15',
+      '2027-06-15',
+      'holiday',
+      'closed-holiday',
+      0,
+      0,
+      false,
+      'Muharram holiday — campus closed',
+      'Public holiday — canteen closed for the day.'
+    ),
+
+    // ── July 2027 ─────────────────────────────────────────────────────────
+    make(
+      'fest_ashadhi_ekadashi_2027',
+      'Ashadhi Ekadashi / Devshayani Ekadashi (Major Maharashtra Vrat)',
+      '2027-07-14',
+      '2027-07-14',
+      'fasting',
+      'fasting-vrat',
+      50,
+      15,
+      true,
+      'Huge Upwas rush across Maharashtra colleges; Vrat snacks sell fast',
+      'Keep normal snacks at 50% & Non-Veg at 15% qty. Double Sabudana Khichdi, Sabudana Vada & Fruit Bowl prep.',
+      ['29', '30', '31', '32']
+    ),
+    make(
+      'fest_sawan_first_monday_2027',
+      'North Sawan Start & Guru Purnima Week',
+      '2027-07-18',
+      '2027-07-19',
+      'fasting',
+      'fasting-vrat',
+      65,
+      20,
+      true,
+      'Guru Purnima & Sawan Monday fasting preference',
+      'Keep normal snacks at 65% qty, Non-Veg at 20% qty & Vrat items active.',
+      ['29', '30', '31', '32']
+    ),
+
+    // ── August 2027 ───────────────────────────────────────────────────────
+    make(
+      'fest_shravan_somvar_1_2027',
+      'Maharashtra Shravan Month & Somvar 1 + Nag Panchami',
+      '2027-08-03',
+      '2027-08-09',
+      'fasting',
+      'fasting-vrat',
+      65,
+      20,
+      true,
+      'Shravan observance: most students avoid non-veg',
+      'Keep normal snacks at 65% qty and Non-Veg at 20% qty; enable Vrat specials all week.',
+      ['29', '30', '31', '32']
+    ),
+    make(
+      'fest_independence_day_2027',
+      'Independence Day (National Holiday)',
+      '2027-08-15',
+      '2027-08-15',
+      'holiday',
+      'closed-holiday',
+      0,
+      0,
+      false,
+      'National holiday — college closed',
+      '15 August Independence Day — canteen closed.'
+    ),
+    make(
+      'fest_shravan_raksha_bandhan_2027',
+      'Shravan Somvar 2 & Raksha Bandhan',
+      '2027-08-16',
+      '2027-08-17',
+      'festival',
+      'reduced-qty',
+      75,
+      20,
+      true,
+      'Festive rush on Raksha Bandhan + Shravan Veg preference',
+      'Keep regular snacks at 75% qty, Non-Veg at 20% qty & Vrat sweets/drinks active.',
+      ['29', '30', '32', '26']
+    ),
+    make(
+      'fest_shravan_somvar_3_janmashtami_2027',
+      'Shravan Somvar 3 & Krishna Janmashtami (Vrat + Dahi Handi)',
+      '2027-08-23',
+      '2027-08-26',
+      'fasting',
+      'fasting-vrat',
+      55,
+      15,
+      true,
+      '90% students observe Janmashtami fast / Pure Veg',
+      'Keep snacks at 55% qty & Non-Veg at 15% qty. Stock extra Fruit Bowl, Sweet Lassi & Sabudana Vada.',
+      ['29', '30', '31', '32']
+    ),
+    make(
+      'fest_paryushan_parva_2027',
+      'Paryushan Parva & Samvatsari (Jain Friendly + Reduced Qty)',
+      '2027-08-28',
+      '2027-09-04',
+      'fasting',
+      'jain-only',
+      70,
+      15,
+      true,
+      'High Jain & Pure Veg demand across campus',
+      'Keep regular snacks at 70% qty & Non-Veg at 15% qty. Keep Jain Sandwich, Fries & Cold Coffee stocked.',
+      ['3', '7', '16', '17', '18', '27']
+    ),
+
+    // ── September 2027 ────────────────────────────────────────────────────
+    make(
+      'fest_ganesh_chaturthi_10days_2027',
+      'Ganesh Chaturthi to Anant Chaturdashi (10 Days Ganeshotsav)',
+      '2027-09-04',
+      '2027-09-14',
+      'festival',
+      'reduced-qty',
+      80,
+      20,
+      true,
+      '90% Pure Veg preference across Mumbai campus during Ganeshotsav',
+      'Keep normal snacks at 80% qty & Non-Veg at 20% qty daily across the 10-day festival.',
+      ['1', '2', '4', '13', '25']
+    ),
+    make(
+      'fest_onam_2027',
+      'Onam (Thiruvonam Festive Special)',
+      '2027-09-12',
+      '2027-09-12',
+      'festival',
+      'reduced-qty',
+      80,
+      30,
+      false,
+      'Festive vegetarian meal & South Indian combo rush',
+      'Keep snacks at 80% & highlight South Indian Feast Combo & Veg Thali.',
+      ['24', '13', '25']
+    ),
+    make(
+      'fest_sharad_navratri_2027',
+      'Sharad Navratri (9 Days • Reduced Snacks + Vrat)',
+      '2027-09-30',
+      '2027-10-08',
+      'fasting',
+      'fasting-vrat',
+      55,
+      20,
+      true,
+      '92% students eat Pure Veg or Upwas food during Navratri',
+      'Keep normal snacks live at 55% qty & Non-Veg at 20% qty daily. Auto-enable Sabudana Khichdi, Vada, Fruit Bowl & Lassi.',
+      ['29', '30', '31', '32', '13']
+    ),
+
+    // ── October 2027 ──────────────────────────────────────────────────────
+    make(
+      'fest_gandhi_jayanti_2027',
+      'Gandhi Jayanti (National Holiday)',
+      '2027-10-02',
+      '2027-10-02',
+      'holiday',
+      'closed-holiday',
+      0,
+      0,
+      false,
+      'National holiday — campus closed',
+      '2 October Gandhi Jayanti — canteen closed.'
+    ),
+    make(
+      'fest_dussehra_2027',
+      'Dussehra / Vijayadashami (Festival Holiday)',
+      '2027-10-09',
+      '2027-10-09',
+      'holiday',
+      'closed-holiday',
+      0,
+      0,
+      false,
+      'Vijayadashami holiday — campus closed',
+      'Dussehra holiday — canteen marked closed.'
+    ),
+    make(
+      'fest_karwa_chauth_2027',
+      'Karwa Chauth (Fasting & Veg Focus)',
+      '2027-10-18',
+      '2027-10-18',
+      'fasting',
+      'fasting-vrat',
+      65,
+      20,
+      true,
+      'Faculty & student fasting preference; lower non-veg demand',
+      'Keep snacks at 65% qty, Non-Veg at 20% qty & Fruit/Lassi Vrat items ON.',
+      ['31', '32']
+    ),
+    make(
+      'fest_diwali_break_2027',
+      'Dhanteras, Diwali, Laxmi Puja & Bhai Dooj Vacation',
+      '2027-10-27',
+      '2027-11-01',
+      'holiday',
+      'closed-holiday',
+      0,
+      0,
+      false,
+      'Diwali campus vacation — zero college attendance',
+      'Diwali vacation break — canteen automatically closed.'
+    ),
+
+    // ── November 2027 ─────────────────────────────────────────────────────
+    make(
+      'fest_chhath_puja_2027',
+      'Chhath Puja (Satvik / Pure Veg + Fasting)',
+      '2027-11-02',
+      '2027-11-05',
+      'fasting',
+      'fasting-vrat',
+      65,
+      20,
+      true,
+      'Satvik Pure Veg & Fruit fasting orders across students',
+      'Keep normal snacks at 65% qty, Non-Veg at 20% qty & Fresh Fruit Bowl active.',
+      ['31', '32', '18']
+    ),
+    make(
+      'fest_guru_nanak_jayanti_2027',
+      'Guru Nanak Jayanti / Gurpurab (Pure Veg + Langar Style)',
+      '2027-11-14',
+      '2027-11-14',
+      'festival',
+      'reduced-qty',
+      75,
+      20,
+      false,
+      'Pure Veg meal & Lassi preference on Gurpurab',
+      'Keep snacks at 75% qty & Non-Veg at 20% qty; highlight Deluxe Thali & Rajma Chawal.',
+      ['13', '14', '25', '32']
+    ),
+
+    // ── December 2027 ─────────────────────────────────────────────────────
+    make(
+      'fest_mokshada_ekadashi_2027',
+      'Mokshada Ekadashi & Gita Jayanti 2027 (Vrat + Reduced Qty)',
+      '2027-12-10',
+      '2027-12-10',
+      'fasting',
+      'fasting-vrat',
+      55,
+      20,
+      true,
+      'Ekadashi fasting & reduced regular snacks batch',
+      'Keep normal snacks at 55% qty, Non-Veg at 20% qty & Vrat specials ON.',
+      ['29', '30', '31', '32']
+    ),
+    make(
+      'fest_christmas_2027',
+      'Christmas Day 2027 (Campus Holiday)',
+      '2027-12-25',
+      '2027-12-25',
+      'holiday',
+      'closed-holiday',
+      0,
+      0,
+      false,
+      'Christmas campus holiday',
+      'College closed for Christmas 2027 — zero perishables stock.'
+    ),
   ];
 }
 
@@ -442,6 +817,18 @@ export function getCachedCalendarEvents(): FestivalCalendarEvent[] {
   return seeded;
 }
 
+/** Merge newly added built-in 2026-2027 festivals into an existing list without losing custom edits. */
+export function mergeMissingDefaultFestivals(existing: FestivalCalendarEvent[]): FestivalCalendarEvent[] {
+  const defaults = buildDefaultFestivalEvents();
+  const byId = new Map(existing.map((e) => [e.id, normalizeEvent(e)]));
+  for (const def of defaults) {
+    if (!byId.has(def.id)) {
+      byId.set(def.id, def);
+    }
+  }
+  return Array.from(byId.values()).sort((a, b) => a.startDate.localeCompare(b.startDate));
+}
+
 /** Async fetch from Supabase canteen_settings (key: festival_calendar_events) with local fallback. */
 export async function fetchCalendarEvents(): Promise<FestivalCalendarEvent[]> {
   try {
@@ -452,7 +839,14 @@ export async function fetchCalendarEvents(): Promise<FestivalCalendarEvent[]> {
       .maybeSingle();
 
     if (!error && data?.value && Array.isArray((data.value as any).events)) {
-      const remoteEvents = ((data.value as any).events as any[]).map(normalizeEvent);
+      const val = data.value as any;
+      const remoteEvents = (val.events as any[]).map(normalizeEvent);
+      // If DB holds an older catalog version (< 3), merge all full-year 2026-2027 festivals automatically
+      if ((val.catalogVersion ?? 1) < CATALOG_VERSION) {
+        const upgraded = mergeMissingDefaultFestivals(remoteEvents);
+        writeLocalEvents(upgraded);
+        return upgraded;
+      }
       writeLocalEvents(remoteEvents);
       return remoteEvents;
     }
@@ -460,6 +854,14 @@ export async function fetchCalendarEvents(): Promise<FestivalCalendarEvent[]> {
     console.warn('Calendar Supabase read skipped, using local schedule:', err);
   }
   return getCachedCalendarEvents();
+}
+
+/** Reset/sync full 2026-2027 Indian festival pack and persist everywhere. */
+export async function syncFullFestivalPack(): Promise<FestivalCalendarEvent[]> {
+  const current = getCachedCalendarEvents();
+  const merged = mergeMissingDefaultFestivals(current);
+  await saveCalendarEvents(merged);
+  return merged;
 }
 
 /** Save updated festival calendar events to localStorage + Supabase + live broadcast. */
@@ -480,6 +882,7 @@ export async function saveCalendarEvents(
     const { error } = await supabase.from('canteen_settings').upsert({
       key: SETTINGS_KEY,
       value: {
+        catalogVersion: CATALOG_VERSION,
         events: sorted,
         updated_at: new Date().toISOString(),
       } as any,

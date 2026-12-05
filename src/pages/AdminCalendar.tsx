@@ -17,6 +17,7 @@ import {
   Flame,
   Eye,
   Sliders,
+  RefreshCw,
 } from 'lucide-react';
 import AdminSubNav from '@/components/AdminSubNav';
 import { fetchMenuItems, MenuItem } from '@/lib/store';
@@ -27,6 +28,7 @@ import {
   FESTIVAL_PRESETS,
   fetchCalendarEvents,
   saveCalendarEvents,
+  syncFullFestivalPack,
   getCalendarAutomationState,
   getActiveCalendarEventsForDate,
   applyCalendarRulesToMenu,
@@ -160,6 +162,8 @@ export default function AdminCalendar() {
   const [editingId, setEditingId] = useState<string | null>(null);
   const [draft, setDraft] = useState<EventDraft>(() => createEmptyDraft(todayStr));
   const [showAllMenuPreview, setShowAllMenuPreview] = useState(false);
+  const [directoryFilter, setDirectoryFilter] = useState<'all' | FestivalCategory>('all');
+  const [syncingPack, setSyncingPack] = useState(false);
 
   const loadData = async () => {
     setLoading(true);
@@ -377,9 +381,20 @@ export default function AdminCalendar() {
     toast.success(`Removed "${ev.title}" from calendar`);
   };
 
+  const handleSyncFullPack = async () => {
+    setSyncingPack(true);
+    const updated = await syncFullFestivalPack();
+    setEvents(updated);
+    setSyncingPack(false);
+    toast.success(`Loaded all ${updated.length} Indian festivals & holidays through Dec 2027!`);
+  };
+
   const sortedAllEvents = useMemo(
-    () => [...events].sort((a, b) => a.startDate.localeCompare(b.startDate)),
-    [events]
+    () =>
+      [...events]
+        .filter((e) => directoryFilter === 'all' || e.category === directoryFilter)
+        .sort((a, b) => a.startDate.localeCompare(b.startDate)),
+    [events, directoryFilter]
   );
 
   return (
@@ -854,15 +869,51 @@ export default function AdminCalendar() {
                 Normal snacks remain live — daily quantities automatically scale per festival
               </p>
             </div>
-            <Button
-              size="sm"
-              variant="outline"
-              onClick={() => openAddModal(todayStr)}
-              className="h-8 text-xs font-bold self-start sm:self-center gap-1"
-            >
-              <Plus className="w-3.5 h-3.5" />
-              <span>Schedule Event</span>
-            </Button>
+            <div className="flex flex-wrap items-center gap-2 self-start sm:self-center">
+              <Button
+                size="sm"
+                variant="outline"
+                onClick={handleSyncFullPack}
+                disabled={syncingPack}
+                className="h-8 text-xs font-bold gap-1"
+              >
+                <RefreshCw className={`w-3.5 h-3.5 ${syncingPack ? 'animate-spin' : ''}`} />
+                <span>Sync Full 2026–2027 Pack</span>
+              </Button>
+              <Button
+                size="sm"
+                variant="outline"
+                onClick={() => openAddModal(todayStr)}
+                className="h-8 text-xs font-bold gap-1"
+              >
+                <Plus className="w-3.5 h-3.5" />
+                <span>Schedule Event</span>
+              </Button>
+            </div>
+          </div>
+
+          {/* Category Filter Pills */}
+          <div className="flex flex-wrap items-center gap-1.5 mb-4 pb-3 border-b border-border/50">
+            {[
+              { key: 'all', label: `All (${events.length})` },
+              { key: 'fasting', label: 'Fasting / Vrat' },
+              { key: 'festival', label: 'Festivals' },
+              { key: 'holiday', label: 'Holidays' },
+              { key: 'campus-event', label: 'Campus Events' },
+            ].map((tab) => (
+              <button
+                key={tab.key}
+                type="button"
+                onClick={() => setDirectoryFilter(tab.key as any)}
+                className={`text-[11px] font-bold px-3 py-1 rounded-full border transition-all cursor-pointer ${
+                  directoryFilter === tab.key
+                    ? 'bg-primary text-primary-foreground border-primary'
+                    : 'bg-muted/50 text-muted-foreground border-border hover:text-foreground'
+                }`}
+              >
+                {tab.label}
+              </button>
+            ))}
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
