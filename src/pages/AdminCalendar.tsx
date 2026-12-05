@@ -16,6 +16,7 @@ import {
   UtensilsCrossed,
   Flame,
   Eye,
+  Sliders,
 } from 'lucide-react';
 import AdminSubNav from '@/components/AdminSubNav';
 import { fetchMenuItems, MenuItem } from '@/lib/store';
@@ -81,14 +82,17 @@ const CATEGORY_STYLES: Record<
 };
 
 const RULE_LABELS: Record<CalendarDietaryRule, string> = {
-  normal: 'Normal Menu (All Items)',
-  'pure-veg': 'Pure Veg Only (Hide Non-Veg)',
-  'fasting-vrat': 'Vrat / Fasting + Pure Veg',
-  'jain-only': 'Jain / Satvik Only',
+  normal: 'Normal Menu (100% Standard Stock)',
+  'reduced-qty': 'Keep Normal Menu • Reduce Daily Qty',
+  'fasting-vrat': 'Keep Normal Snacks (Reduced Qty) + Vrat ON',
+  'pure-veg': 'Pure Veg Focus (Reduced Non-Veg Qty)',
+  'jain-only': 'Jain / Satvik Focus (Reduced Qty)',
   'closed-holiday': 'Holiday (Auto-Close Canteen)',
 };
 
 const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+const SNACK_QTY_OPTIONS = [100, 75, 60, 50, 30];
+const NON_VEG_QTY_OPTIONS = [100, 50, 30, 20, 10, 0];
 
 type EventDraft = {
   id: string;
@@ -97,6 +101,8 @@ type EventDraft = {
   endDate: string;
   category: FestivalCategory;
   dietaryRule: CalendarDietaryRule;
+  nonVegQtyPercent: number;
+  normalSnacksQtyPercent: number;
   hideNonVeg: boolean;
   enableFastingMenu: boolean;
   featuredItemIds: string[];
@@ -113,13 +119,15 @@ function createEmptyDraft(dateStr: string): EventDraft {
     startDate: dateStr,
     endDate: dateStr,
     category: 'festival',
-    dietaryRule: 'pure-veg',
-    hideNonVeg: true,
+    dietaryRule: 'reduced-qty',
+    nonVegQtyPercent: 20,
+    normalSnacksQtyPercent: 60,
+    hideNonVeg: false,
     enableFastingMenu: false,
     featuredItemIds: [],
     pausedItemIds: [],
     kitchenPrepNotes: '',
-    expectedCrowdImpact: 'Most students prefer Pure Veg / Fasting meals',
+    expectedCrowdImpact: 'Normal snacks & items stay live on menu with reduced daily batch quantity',
     isActive: true,
   };
 }
@@ -144,7 +152,7 @@ export default function AdminCalendar() {
   // Calendar view state
   const now = new Date();
   const [viewYear, setViewYear] = useState(now.getFullYear());
-  const [viewMonth, setViewMonth] = useState(now.getMonth()); // 0-indexed
+  const [viewMonth, setViewMonth] = useState(now.getMonth());
   const [selectedDate, setSelectedDate] = useState(todayStr);
 
   // Modal state
@@ -173,17 +181,11 @@ export default function AdminCalendar() {
     return () => window.removeEventListener('festivalCalendarUpdated', onUpdate);
   }, []);
 
-  // Today's live state
   const todayState = useMemo(
     () => getCalendarAutomationState(events, todayStr),
     [events, todayStr]
   );
-  const todayEffectiveMenu = useMemo(
-    () => applyCalendarRulesToMenu(rawMenu, events, todayStr),
-    [rawMenu, events, todayStr]
-  );
 
-  // Selected date simulation state
   const selectedState = useMemo(
     () => getCalendarAutomationState(events, selectedDate),
     [events, selectedDate]
@@ -200,15 +202,6 @@ export default function AdminCalendar() {
     [rawMenu, events, selectedDate]
   );
 
-  const liveTodayCount = todayEffectiveMenu.filter((i) => i.isAvailable).length;
-  const pausedNonVegTodayCount = todayEffectiveMenu.filter(
-    (i) => i.dietary === 'non-veg' && !i.isAvailable
-  ).length;
-  const activeFastingTodayCount = todayEffectiveMenu.filter(
-    (i) => i.dietary === 'fasting' && i.isAvailable
-  ).length;
-
-  // Month grid cells
   const monthDays = useMemo(() => {
     const firstDayOfMonth = new Date(viewYear, viewMonth, 1).getDay();
     const totalDays = new Date(viewYear, viewMonth + 1, 0).getDate();
@@ -266,6 +259,8 @@ export default function AdminCalendar() {
       endDate: ev.endDate,
       category: ev.category,
       dietaryRule: ev.dietaryRule,
+      nonVegQtyPercent: ev.nonVegQtyPercent ?? 20,
+      normalSnacksQtyPercent: ev.normalSnacksQtyPercent ?? 60,
       hideNonVeg: ev.hideNonVeg,
       enableFastingMenu: ev.enableFastingMenu,
       featuredItemIds: ev.featuredItemIds || [],
@@ -286,6 +281,8 @@ export default function AdminCalendar() {
       title: preset.title,
       category: preset.category,
       dietaryRule: preset.dietaryRule,
+      nonVegQtyPercent: preset.nonVegQtyPercent,
+      normalSnacksQtyPercent: preset.normalSnacksQtyPercent,
       hideNonVeg: preset.hideNonVeg,
       enableFastingMenu: preset.enableFastingMenu,
       endDate,
@@ -298,11 +295,11 @@ export default function AdminCalendar() {
     setDraft((prev) => ({
       ...prev,
       dietaryRule: rule,
-      hideNonVeg:
-        rule === 'pure-veg' ||
-        rule === 'fasting-vrat' ||
-        rule === 'jain-only' ||
-        rule === 'closed-holiday',
+      hideNonVeg: false,
+      nonVegQtyPercent:
+        rule === 'closed-holiday' ? 0 : rule === 'normal' ? 100 : prev.nonVegQtyPercent === 100 ? 20 : prev.nonVegQtyPercent,
+      normalSnacksQtyPercent:
+        rule === 'closed-holiday' ? 0 : rule === 'normal' ? 100 : prev.normalSnacksQtyPercent === 100 ? 60 : prev.normalSnacksQtyPercent,
       enableFastingMenu: rule === 'fasting-vrat' ? true : prev.enableFastingMenu,
       category: rule === 'closed-holiday' ? 'holiday' : prev.category,
     }));
@@ -347,7 +344,6 @@ export default function AdminCalendar() {
     setIsModalOpen(false);
     setSelectedDate(nextEvent.startDate);
 
-    // Jump view month to startDate if adding/editing
     const [sy, sm] = nextEvent.startDate.split('-').map(Number);
     if (sy && sm) {
       setViewYear(sy);
@@ -356,8 +352,8 @@ export default function AdminCalendar() {
 
     toast.success(
       editingId
-        ? `Updated "${nextEvent.title}" — Daily menu automation synced!`
-        : `Scheduled "${nextEvent.title}" — Menu will auto-update on those dates!`
+        ? `Updated "${nextEvent.title}" — Daily quantities synced!`
+        : `Scheduled "${nextEvent.title}" — Menu stays live with auto-reduced quantities!`
     );
   };
 
@@ -408,15 +404,15 @@ export default function AdminCalendar() {
             </div>
             <div>
               <p className="text-xs sm:text-sm font-extrabold text-foreground">
-                Admin &amp; Staff Only — Automated Daily Menu Controller
+                Admin &amp; Staff Only — Smart Quantity &amp; Festival Scheduler
               </p>
               <p className="text-[11px] sm:text-xs text-muted-foreground mt-0.5">
-                Festival details, prep checklists, and rules stay hidden from students. Student menus auto-update every day based on these dates.
+                Normal snacks &amp; menu items stay visible every day — only their daily stock quantity automatically scales down on festival days to stop waste.
               </p>
             </div>
           </div>
           <Badge className="bg-background text-foreground border border-border text-[11px] font-bold self-start sm:self-center whitespace-nowrap">
-            Auto-Sync Active
+            Auto-Quantity Sync
           </Badge>
         </div>
 
@@ -431,12 +427,12 @@ export default function AdminCalendar() {
                 className={`text-[10px] font-extrabold px-2.5 py-0.5 rounded-full border ${
                   todayState.isHolidayClosed
                     ? 'bg-rose-500/10 text-rose-600 border-rose-500/30'
-                    : todayState.hideNonVeg
-                    ? 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 border-emerald-500/30'
+                    : todayState.activeEvents.length > 0
+                    ? 'bg-amber-500/10 text-amber-700 dark:text-amber-300 border-amber-500/30'
                     : 'bg-muted text-muted-foreground border-border'
                 }`}
               >
-                {todayState.activeEvents.length > 0 ? 'Festival Rule Active' : 'Normal Schedule'}
+                {todayState.activeEvents.length > 0 ? 'Festival Batch Active' : 'Normal Schedule'}
               </span>
             </div>
             <h2 className="text-base sm:text-lg font-black text-foreground">
@@ -445,45 +441,47 @@ export default function AdminCalendar() {
             <p className="text-xs text-muted-foreground mt-1">
               {todayState.activeEvents.length > 0
                 ? todayState.activeEvents.map((e) => e.kitchenPrepNotes || e.title).join(' • ')
-                : 'No festival rule scheduled for today. Regular Veg, Jain, and Non-Veg menu is live.'}
+                : 'No festival adjustment today. Regular snacks & all dishes run at 100% standard stock.'}
             </p>
           </div>
 
           <div className="rounded-2xl bg-card border border-border p-4 shadow-xs flex flex-col justify-center">
             <span className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
-              Live Dishes Today
+              Normal Snacks Qty
             </span>
             <div className="flex items-baseline gap-2 mt-1">
-              <span className="text-2xl font-black text-primary">{liveTodayCount}</span>
-              <span className="text-xs text-muted-foreground">of {rawMenu.length} total</span>
+              <span className="text-2xl font-black text-primary">
+                {todayState.normalSnacksQtyPercent}%
+              </span>
+              <span className="text-xs text-muted-foreground">daily batch</span>
             </div>
             <p className="text-[11px] text-muted-foreground mt-1">
-              {activeFastingTodayCount > 0
-                ? `${activeFastingTodayCount} Vrat/Fasting items live`
-                : 'Vrat items stand-by'}
+              {todayState.normalSnacksQtyPercent < 100
+                ? 'Kept on menu with reduced stock'
+                : 'Full standard snack stock'}
             </p>
           </div>
 
           <div className="rounded-2xl bg-card border border-border p-4 shadow-xs flex flex-col justify-center">
             <span className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
-              Non-Veg Auto-Paused
+              Non-Veg Daily Qty
             </span>
             <div className="flex items-baseline gap-2 mt-1">
               <span
                 className={`text-2xl font-black ${
-                  todayState.hideNonVeg ? 'text-amber-600 dark:text-amber-400' : 'text-foreground'
+                  todayState.nonVegQtyPercent < 100 ? 'text-amber-600 dark:text-amber-400' : 'text-foreground'
                 }`}
               >
-                {pausedNonVegTodayCount}
+                {todayState.nonVegQtyPercent}%
               </span>
               <span className="text-xs text-muted-foreground">
-                {todayState.hideNonVeg ? 'hidden today' : 'all active'}
+                {todayState.nonVegQtyPercent === 0 ? 'paused' : 'daily batch'}
               </span>
             </div>
             <p className="text-[11px] text-muted-foreground mt-1">
-              {todayState.hideNonVeg
-                ? 'Prevents waste on Veg/Fasting days'
-                : 'Normal non-veg availability'}
+              {todayState.nonVegQtyPercent < 100
+                ? 'Reduced batch prevents waste'
+                : 'Full standard non-veg stock'}
             </p>
           </div>
         </div>
@@ -495,7 +493,7 @@ export default function AdminCalendar() {
               <div className="flex items-center gap-2">
                 <AlertTriangle className="w-4 h-4 text-amber-500 flex-shrink-0" />
                 <h3 className="text-xs sm:text-sm font-extrabold text-foreground">
-                  Upcoming Kitchen &amp; Stock Alerts (Next 21 Days)
+                  Upcoming Kitchen &amp; Quantity Reduction Alerts (Next 21 Days)
                 </h3>
               </div>
               <span className="text-[11px] font-bold text-amber-600 dark:text-amber-400">
@@ -540,13 +538,12 @@ export default function AdminCalendar() {
 
         {/* ── Interactive Monthly Calendar + Selected Date Inspector ──── */}
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
-          {/* Calendar Grid (7 cols) */}
           <div className="lg:col-span-7 bg-card rounded-2xl border border-border p-3.5 sm:p-5 shadow-xs">
             <div className="flex items-center justify-between gap-2 mb-4">
               <div>
                 <h2 className="text-base sm:text-lg font-black text-foreground">{monthTitle}</h2>
                 <p className="text-[11px] text-muted-foreground">
-                  Tap any date to inspect rules or add a festival schedule
+                  Tap any date to inspect daily quantities or schedule a festival batch
                 </p>
               </div>
               <div className="flex items-center gap-1.5">
@@ -562,7 +559,6 @@ export default function AdminCalendar() {
               </div>
             </div>
 
-            {/* Legend */}
             <div className="flex flex-wrap items-center gap-3 text-[11px] text-muted-foreground mb-3 pb-2.5 border-b border-border/60">
               {Object.entries(CATEGORY_STYLES).map(([k, style]) => (
                 <span key={k} className="inline-flex items-center gap-1.5">
@@ -572,7 +568,6 @@ export default function AdminCalendar() {
               ))}
             </div>
 
-            {/* Weekday headers */}
             <div className="grid grid-cols-7 gap-1 text-center mb-1.5">
               {WEEKDAYS.map((day) => (
                 <div
@@ -584,7 +579,6 @@ export default function AdminCalendar() {
               ))}
             </div>
 
-            {/* Day Cells */}
             <div className="grid grid-cols-7 gap-1 sm:gap-1.5">
               {monthDays.map((cell, idx) => {
                 if (!cell) {
@@ -644,7 +638,7 @@ export default function AdminCalendar() {
             </div>
           </div>
 
-          {/* Selected Date Inspector & Menu Simulation (5 cols) */}
+          {/* Selected Date Inspector & Quantity Simulation */}
           <div className="lg:col-span-5 bg-card rounded-2xl border border-border p-4 sm:p-5 shadow-xs flex flex-col justify-between space-y-4">
             <div className="space-y-3">
               <div className="flex items-center justify-between gap-2 pb-3 border-b border-border/60">
@@ -672,20 +666,18 @@ export default function AdminCalendar() {
                 </Button>
               </div>
 
-              {/* Active rule badge */}
               <div className="p-3 rounded-xl bg-muted/50 border border-border/70">
                 <p className="text-[10px] uppercase font-bold tracking-wider text-muted-foreground">
-                  Automated Menu Mode on This Date
+                  Automated Daily Stock Mode on This Date
                 </p>
                 <p className="text-xs sm:text-sm font-extrabold text-foreground mt-0.5">
                   {selectedState.activeModeLabel}
                 </p>
               </div>
 
-              {/* Events matching this date */}
               {selectedDayEventsAll.length === 0 ? (
                 <div className="p-4 rounded-xl border border-dashed border-border text-center text-xs text-muted-foreground">
-                  No festival or holiday scheduled on this date. Full regular menu will be served automatically.
+                  No festival rule scheduled on this date. Full 100% regular snack &amp; meal stock will be active.
                 </div>
               ) : (
                 <div className="space-y-2.5">
@@ -717,9 +709,19 @@ export default function AdminCalendar() {
                           <h4 className="text-xs sm:text-sm font-extrabold text-foreground mt-1.5">
                             {ev.title}
                           </h4>
-                          <p className="text-[11px] font-semibold text-primary mt-0.5">
-                            {RULE_LABELS[ev.dietaryRule]}
-                          </p>
+                          <div className="flex flex-wrap gap-1.5 mt-1.5">
+                            <span className="text-[10px] font-bold bg-primary/10 text-primary px-2 py-0.5 rounded-md">
+                              Snacks: {ev.normalSnacksQtyPercent}% Qty
+                            </span>
+                            <span className="text-[10px] font-bold bg-amber-500/10 text-amber-700 dark:text-amber-300 px-2 py-0.5 rounded-md">
+                              Non-Veg: {ev.nonVegQtyPercent}% Qty
+                            </span>
+                            {ev.enableFastingMenu && (
+                              <span className="text-[10px] font-bold bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 px-2 py-0.5 rounded-md">
+                                Vrat Items ON
+                              </span>
+                            )}
+                          </div>
                         </div>
 
                         <Switch
@@ -765,13 +767,13 @@ export default function AdminCalendar() {
                 </div>
               )}
 
-              {/* Daily Menu Simulation Preview */}
+              {/* Daily Menu Quantity Preview */}
               <div className="pt-2 border-t border-border/60">
                 <div className="flex items-center justify-between mb-2">
                   <div className="flex items-center gap-1.5">
                     <Eye className="w-3.5 h-3.5 text-primary" />
                     <span className="text-xs font-extrabold text-foreground">
-                      Daily Menu Output ({selectedEffectiveMenu.filter((i) => i.isAvailable).length} Live)
+                      Daily Batch Quantities ({selectedEffectiveMenu.filter((i) => i.isAvailable).length} Live)
                     </span>
                   </div>
                   <button
@@ -788,15 +790,17 @@ export default function AdminCalendar() {
                 ) : selectedState.isHolidayClosed ? (
                   <div className="p-3 rounded-xl bg-rose-500/10 border border-rose-500/25 text-xs text-rose-700 dark:text-rose-300 font-semibold flex items-center gap-2">
                     <Ban className="w-4 h-4 flex-shrink-0" />
-                    <span>Orders automatically paused — Canteen displays Holiday Closed notice.</span>
+                    <span>Orders paused — Canteen displays Holiday Closed notice.</span>
                   </div>
                 ) : (
                   <div className="max-h-56 overflow-y-auto space-y-1.5 pr-1">
                     {(showAllMenuPreview
                       ? selectedEffectiveMenu
                       : selectedEffectiveMenu.filter(
-                          (i) => i.dietary === 'non-veg' || i.dietary === 'fasting' || !i.isAvailable
-                        ).slice(0, 8)
+                          (i) =>
+                            (typeof i.dailyQtyPercent === 'number' && i.dailyQtyPercent < 100) ||
+                            i.dietary === 'fasting'
+                        ).slice(0, 10)
                     ).map((item) => (
                       <div
                         key={item.id}
@@ -818,12 +822,16 @@ export default function AdminCalendar() {
                         </div>
                         <span
                           className={`text-[10px] font-extrabold px-2 py-0.5 rounded-full flex-shrink-0 ${
-                            item.isAvailable
-                              ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300'
-                              : 'bg-rose-500/15 text-rose-700 dark:text-rose-300'
+                            !item.isAvailable
+                              ? 'bg-muted text-muted-foreground'
+                              : (item.dailyQtyPercent ?? 100) < 100
+                              ? 'bg-amber-500/15 text-amber-700 dark:text-amber-300'
+                              : 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300'
                           }`}
                         >
-                          {item.isAvailable ? 'LIVE' : 'AUTO-HIDDEN'}
+                          {!item.isAvailable
+                            ? 'STANDBY'
+                            : `${item.stock_quantity ?? 100} qty (${item.dailyQtyPercent ?? 100}%)`}
                         </span>
                       </div>
                     ))}
@@ -843,7 +851,7 @@ export default function AdminCalendar() {
                 <span>All Scheduled Festivals, Fasting Days &amp; Holidays ({sortedAllEvents.length})</span>
               </h2>
               <p className="text-xs text-muted-foreground mt-0.5">
-                Automatic daily schedule visible only to Admin and Kitchen Staff
+                Normal snacks remain live — daily quantities automatically scale per festival
               </p>
             </div>
             <Button
@@ -894,16 +902,22 @@ export default function AdminCalendar() {
                   </p>
 
                   <div className="flex flex-wrap gap-1.5 mt-2">
-                    <span className="text-[10px] font-bold bg-muted px-2 py-0.5 rounded-md text-foreground">
-                      {RULE_LABELS[ev.dietaryRule]}
-                    </span>
-                    {ev.hideNonVeg && (
+                    {ev.dietaryRule === 'closed-holiday' ? (
                       <span className="text-[10px] font-bold bg-rose-500/10 text-rose-600 dark:text-rose-400 px-2 py-0.5 rounded-md">
-                        Non-Veg OFF
+                        Canteen Closed
                       </span>
+                    ) : (
+                      <>
+                        <span className="text-[10px] font-bold bg-muted px-2 py-0.5 rounded-md text-foreground">
+                          Snacks: {ev.normalSnacksQtyPercent}% Qty
+                        </span>
+                        <span className="text-[10px] font-bold bg-amber-500/10 text-amber-700 dark:text-amber-300 px-2 py-0.5 rounded-md">
+                          Non-Veg: {ev.nonVegQtyPercent}% Qty
+                        </span>
+                      </>
                     )}
                     {ev.enableFastingMenu && (
-                      <span className="text-[10px] font-bold bg-amber-500/10 text-amber-700 dark:text-amber-300 px-2 py-0.5 rounded-md">
+                      <span className="text-[10px] font-bold bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 px-2 py-0.5 rounded-md">
                         Vrat Items ON
                       </span>
                     )}
@@ -963,15 +977,14 @@ export default function AdminCalendar() {
           <DialogHeader>
             <DialogTitle className="text-base sm:text-lg font-black flex items-center gap-2">
               <CalendarDays className="w-5 h-5 text-primary" />
-              <span>{editingId ? 'Edit Festival Menu Rule' : 'Schedule Festival / Food Rule'}</span>
+              <span>{editingId ? 'Edit Festival Quantity Rule' : 'Schedule Festival / Quantity Rule'}</span>
             </DialogTitle>
             <DialogDescription className="text-xs">
-              Canteen menu will automatically update on these dates. Details are visible only to Admin &amp; Staff.
+              Keep normal snacks &amp; menu items live every day — automatically reduce stock quantity on festival dates.
             </DialogDescription>
           </DialogHeader>
 
           <div className="space-y-4 py-1">
-            {/* 1-Click Festival Templates */}
             {!editingId && (
               <div className="space-y-1.5">
                 <Label className="text-xs font-bold flex items-center gap-1">
@@ -999,7 +1012,7 @@ export default function AdminCalendar() {
                 <Input
                   value={draft.title}
                   onChange={(e) => setDraft((d) => ({ ...d, title: e.target.value }))}
-                  placeholder="e.g. Sharad Navratri (9 Days Pure Veg + Vrat)"
+                  placeholder="e.g. Sharad Navratri (Reduced Snacks + Vrat)"
                   className="h-9 text-xs"
                 />
               </div>
@@ -1051,7 +1064,7 @@ export default function AdminCalendar() {
               </div>
 
               <div className="space-y-1">
-                <Label className="text-xs font-bold">Automatic Daily Menu Mode</Label>
+                <Label className="text-xs font-bold">Schedule Type</Label>
                 <Select
                   value={draft.dietaryRule}
                   onValueChange={(val: CalendarDietaryRule) => handleRuleChange(val)}
@@ -1060,54 +1073,104 @@ export default function AdminCalendar() {
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
-                    <SelectItem value="pure-veg" className="text-xs">Pure Veg Only (Auto-Hide Non-Veg)</SelectItem>
-                    <SelectItem value="fasting-vrat" className="text-xs">Vrat / Fasting + Pure Veg</SelectItem>
-                    <SelectItem value="jain-only" className="text-xs">Jain / Satvik Only</SelectItem>
+                    <SelectItem value="reduced-qty" className="text-xs">Keep All Items • Reduce Daily Qty</SelectItem>
+                    <SelectItem value="fasting-vrat" className="text-xs">Keep Normal Snacks (Reduced Qty) + Vrat ON</SelectItem>
+                    <SelectItem value="pure-veg" className="text-xs">Pure Veg Focus (Low Non-Veg Qty)</SelectItem>
+                    <SelectItem value="jain-only" className="text-xs">Jain Focus (Reduced Snacks Qty)</SelectItem>
                     <SelectItem value="closed-holiday" className="text-xs">Holiday (Auto-Close Canteen)</SelectItem>
-                    <SelectItem value="normal" className="text-xs">Normal Menu (Custom Items Only)</SelectItem>
+                    <SelectItem value="normal" className="text-xs">Normal Menu (100% Standard Stock)</SelectItem>
                   </SelectContent>
                 </Select>
               </div>
             </div>
 
-            {/* Automation Switches */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-              <div className="flex items-center justify-between gap-2 rounded-xl border border-border p-3">
-                <div>
-                  <p className="text-xs font-bold text-foreground flex items-center gap-1">
-                    <Leaf className="w-3.5 h-3.5 text-emerald-500" />
-                    <span>Auto-Hide Non-Veg</span>
-                  </p>
-                  <p className="text-[10px] text-muted-foreground">
-                    Automatically pauses all non-veg items
-                  </p>
+            {/* Daily Quantity Scalers */}
+            {draft.dietaryRule !== 'closed-holiday' && (
+              <div className="space-y-3 rounded-2xl border border-border bg-muted/20 p-3.5">
+                <div className="flex items-center gap-2">
+                  <Sliders className="w-4 h-4 text-primary" />
+                  <span className="text-xs font-extrabold text-foreground">
+                    Daily Stock Quantity Controls (Keep Items Live, Reduce Qty)
+                  </span>
                 </div>
-                <Switch
-                  checked={draft.hideNonVeg}
-                  onCheckedChange={(checked) => setDraft((d) => ({ ...d, hideNonVeg: checked }))}
-                />
-              </div>
 
-              <div className="flex items-center justify-between gap-2 rounded-xl border border-border p-3">
-                <div>
-                  <p className="text-xs font-bold text-foreground flex items-center gap-1">
-                    <Flame className="w-3.5 h-3.5 text-amber-500" />
-                    <span>Auto-Enable Vrat Menu</span>
-                  </p>
-                  <p className="text-[10px] text-muted-foreground">
-                    Activates Sabudana Khichdi, Vada, Lassi
-                  </p>
+                {/* Normal Snacks Quantity % */}
+                <div className="space-y-1.5">
+                  <div className="flex items-center justify-between text-xs">
+                    <span className="font-bold text-foreground">Normal Snacks Daily Quantity</span>
+                    <span className="font-black text-primary">{draft.normalSnacksQtyPercent}% of standard stock</span>
+                  </div>
+                  <div className="flex flex-wrap gap-1.5">
+                    {SNACK_QTY_OPTIONS.map((pct) => (
+                      <button
+                        key={pct}
+                        type="button"
+                        onClick={() => setDraft((d) => ({ ...d, normalSnacksQtyPercent: pct }))}
+                        className={`text-[11px] font-bold px-2.5 py-1 rounded-lg border transition-all cursor-pointer ${
+                          draft.normalSnacksQtyPercent === pct
+                            ? 'bg-primary text-primary-foreground border-primary'
+                            : 'bg-background text-muted-foreground border-border hover:text-foreground'
+                        }`}
+                      >
+                        {pct === 100 ? '100% Full' : `${pct}% Qty`}
+                      </button>
+                    ))}
+                  </div>
                 </div>
-                <Switch
-                  checked={draft.enableFastingMenu}
-                  onCheckedChange={(checked) =>
-                    setDraft((d) => ({ ...d, enableFastingMenu: checked }))
-                  }
-                />
+
+                {/* Non-Veg Quantity % */}
+                <div className="space-y-1.5 pt-2 border-t border-border/50">
+                  <div className="flex items-center justify-between text-xs">
+                    <span className="font-bold text-foreground">Non-Veg Items Daily Quantity</span>
+                    <span className="font-black text-amber-600 dark:text-amber-400">
+                      {draft.nonVegQtyPercent === 0 ? '0% (Paused)' : `${draft.nonVegQtyPercent}% of standard stock`}
+                    </span>
+                  </div>
+                  <div className="flex flex-wrap gap-1.5">
+                    {NON_VEG_QTY_OPTIONS.map((pct) => (
+                      <button
+                        key={pct}
+                        type="button"
+                        onClick={() =>
+                          setDraft((d) => ({
+                            ...d,
+                            nonVegQtyPercent: pct,
+                            hideNonVeg: pct === 0,
+                          }))
+                        }
+                        className={`text-[11px] font-bold px-2.5 py-1 rounded-lg border transition-all cursor-pointer ${
+                          draft.nonVegQtyPercent === pct
+                            ? 'bg-amber-500 text-white border-amber-500'
+                            : 'bg-background text-muted-foreground border-border hover:text-foreground'
+                        }`}
+                      >
+                        {pct === 100 ? '100% Full' : pct === 0 ? '0% Pause' : `${pct}% Qty`}
+                      </button>
+                    ))}
+                  </div>
+                </div>
               </div>
+            )}
+
+            {/* Fasting / Vrat Switch */}
+            <div className="flex items-center justify-between gap-2 rounded-xl border border-border p-3">
+              <div>
+                <p className="text-xs font-bold text-foreground flex items-center gap-1">
+                  <Flame className="w-3.5 h-3.5 text-amber-500" />
+                  <span>Auto-Enable Vrat / Fasting Specials Alongside Normal Snacks</span>
+                </p>
+                <p className="text-[10px] text-muted-foreground">
+                  Activates Sabudana Khichdi, Sabudana Vada, Fruit Bowl &amp; Kesariya Lassi
+                </p>
+              </div>
+              <Switch
+                checked={draft.enableFastingMenu}
+                onCheckedChange={(checked) =>
+                  setDraft((d) => ({ ...d, enableFastingMenu: checked }))
+                }
+              />
             </div>
 
-            {/* Internal Staff Insights */}
             <div className="space-y-1">
               <Label className="text-xs font-bold">Expected Crowd Impact (Staff Only)</Label>
               <Input
@@ -1115,7 +1178,7 @@ export default function AdminCalendar() {
                 onChange={(e) =>
                   setDraft((d) => ({ ...d, expectedCrowdImpact: e.target.value }))
                 }
-                placeholder="e.g. 90% students prefer Veg / Fasting food"
+                placeholder="e.g. Most students prefer Veg/Vrat — reduced snacks batch prevents leftovers"
                 className="h-9 text-xs"
               />
             </div>
@@ -1126,17 +1189,16 @@ export default function AdminCalendar() {
                 rows={2}
                 value={draft.kitchenPrepNotes}
                 onChange={(e) => setDraft((d) => ({ ...d, kitchenPrepNotes: e.target.value }))}
-                placeholder="e.g. Pause non-veg raw stock 2 days earlier. Prep Sabudana & Fruit bowls."
+                placeholder="e.g. Keep Samosa/Vada Pav on menu at 55% stock, reduce Non-Veg to 20% batch."
                 className="w-full rounded-xl border border-input bg-background px-3 py-2 text-xs focus:outline-none focus:ring-2 focus:ring-primary"
               />
             </div>
 
-            {/* Optional Custom Dish Overrides */}
             {rawMenu.length > 0 && (
               <div className="space-y-2 border-t border-border/60 pt-3">
                 <Label className="text-xs font-bold flex items-center gap-1.5">
                   <CheckCircle2 className="w-3.5 h-3.5 text-emerald-500" />
-                  <span>Force Enable Specific Dishes on These Dates (Optional)</span>
+                  <span>Force Keep Full Stock on Specific Dishes (Optional)</span>
                 </Label>
                 <div className="flex flex-wrap gap-1.5 max-h-28 overflow-y-auto p-2 rounded-xl border border-border bg-muted/20">
                   {rawMenu.map((item) => {

@@ -25,6 +25,8 @@ export interface MenuItem {
   prepTimeMinutes?: number;
   calories?: number;
   customizable?: boolean;
+  stock_quantity?: number;
+  dailyQtyPercent?: number;
 }
 
 export interface CustomizationOption {
@@ -721,6 +723,10 @@ export async function fetchMenuItems(rawForAdmin: boolean = false): Promise<Menu
         prepTimeMinutes: dbItem.prep_time_minutes,
         calories: dbItem.calories,
         customizable: dbItem.customizable,
+        stock_quantity:
+          dbItem.stock_quantity !== undefined && dbItem.stock_quantity !== null
+            ? Number(dbItem.stock_quantity)
+            : undefined,
       }));
 
       // Merge built-in combos & local menu items that aren't yet in the database
@@ -736,11 +742,17 @@ export async function fetchMenuItems(rawForAdmin: boolean = false): Promise<Menu
     return rawItems;
   }
 
+  let localStockMap: Record<string, { stock: number; threshold: number }> = {};
+  try {
+    const rawStock = localStorage.getItem('canteen_inventory_stock_v1');
+    if (rawStock) localStockMap = JSON.parse(rawStock);
+  } catch {}
+
   try {
     const events = await fetchCalendarEvents();
-    return applyCalendarRulesToMenu(rawItems, events);
+    return applyCalendarRulesToMenu(rawItems, events, undefined, localStockMap);
   } catch {
-    return applyCalendarRulesToMenu(rawItems);
+    return applyCalendarRulesToMenu(rawItems, undefined, undefined, localStockMap);
   }
 }
 

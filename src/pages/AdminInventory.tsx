@@ -108,9 +108,11 @@ export default function AdminInventory() {
     const handleSync = () => loadData();
     window.addEventListener('inventoryUpdated', handleSync);
     window.addEventListener('menuUpdated', handleSync);
+    window.addEventListener('festivalCalendarUpdated', handleSync);
     return () => {
       window.removeEventListener('inventoryUpdated', handleSync);
       window.removeEventListener('menuUpdated', handleSync);
+      window.removeEventListener('festivalCalendarUpdated', handleSync);
     };
   }, []);
 
@@ -417,9 +419,14 @@ export default function AdminInventory() {
                       {/* Stock Level Bar */}
                       <div className="space-y-1">
                         <div className="flex justify-between text-[11px]">
-                          <span className="text-muted-foreground">Current Stock:</span>
+                          <span className="text-muted-foreground">Today&apos;s Stock:</span>
                           <span className="font-bold text-foreground">
                             {item.stock_quantity} units
+                            {item.daily_qty_percent < 100 && (
+                              <span className="ml-1 text-[10px] text-amber-600 dark:text-amber-400">
+                                ({item.daily_qty_percent}% batch of {item.base_stock_quantity})
+                              </span>
+                            )}
                           </span>
                         </div>
                         <div className="w-full bg-muted rounded-full h-1.5 overflow-hidden">
@@ -463,7 +470,7 @@ export default function AdminInventory() {
                           variant="ghost"
                           onClick={() => {
                             setSelectedItem(item);
-                            setAdjustQuantity(String(item.stock_quantity));
+                            setAdjustQuantity(String(item.base_stock_quantity));
                             setAdjustDialogOpen(true);
                           }}
                           className="h-7 w-7 p-0"
@@ -540,6 +547,11 @@ export default function AdminInventory() {
                             <div className="space-y-1 w-32">
                               <span className="font-bold text-sm text-foreground">
                                 {item.stock_quantity} units
+                                {item.daily_qty_percent < 100 && (
+                                  <span className="block text-[10px] font-semibold text-amber-600 dark:text-amber-400">
+                                    {item.daily_qty_percent}% batch (base {item.base_stock_quantity})
+                                  </span>
+                                )}
                               </span>
                               <div className="w-full bg-muted rounded-full h-1.5 overflow-hidden">
                                 <div
@@ -596,7 +608,7 @@ export default function AdminInventory() {
                                 variant="ghost"
                                 onClick={() => {
                                   setSelectedItem(item);
-                                  setAdjustQuantity(String(item.stock_quantity));
+                                  setAdjustQuantity(String(item.base_stock_quantity));
                                   setAdjustDialogOpen(true);
                                 }}
                                 className="h-8 w-8 p-0"

@@ -25,12 +25,19 @@ export default function MenuItemCard({ item, onCartUpdate }: MenuItemCardProps) 
     setQuantity(totalQty);
   }, [item.id]);
 
+  const maxAvailableStock =
+    typeof item.stock_quantity === 'number' ? item.stock_quantity : Infinity;
+
   const handleAddClick = (e: React.MouseEvent) => {
     e.stopPropagation();
     if (!kitchenStatus.isOpen) {
       toast.error('Canteen is currently closed.', {
         description: kitchenStatus.closedReason || 'New orders cannot be placed at this time.',
       });
+      return;
+    }
+    if (quantity >= maxAvailableStock) {
+      toast.error(`Only ${maxAvailableStock} plate(s) left in today's batch!`);
       return;
     }
     if (item.customizable) {
@@ -64,6 +71,10 @@ export default function MenuItemCard({ item, onCartUpdate }: MenuItemCardProps) 
           ? `Canteen Closed: ${kitchenStatus.closedReason}`
           : 'Canteen is currently closed. New orders are paused.'
       );
+      return;
+    }
+    if (quantity >= maxAvailableStock) {
+      toast.error(`Maximum ${maxAvailableStock} available for today!`);
       return;
     }
     if (item.customizable) {
@@ -255,7 +266,7 @@ export default function MenuItemCard({ item, onCartUpdate }: MenuItemCardProps) 
 
           {/* Price & Rating */}
           <div className="flex items-center justify-between pt-2.5 mt-2 border-t border-border/40">
-            <div className="flex items-baseline gap-1">
+            <div className="flex items-baseline gap-1 flex-wrap">
               <span className="text-sm sm:text-lg font-black text-foreground">
                 ₹{item.price}
               </span>
@@ -264,6 +275,14 @@ export default function MenuItemCard({ item, onCartUpdate }: MenuItemCardProps) 
                   • {item.calories} cal
                 </span>
               )}
+              {typeof item.dailyQtyPercent === 'number' &&
+                item.dailyQtyPercent < 100 &&
+                typeof item.stock_quantity === 'number' &&
+                item.stock_quantity > 0 && (
+                  <span className="text-[10px] font-bold text-amber-600 dark:text-amber-400">
+                    • {item.stock_quantity} left today
+                  </span>
+                )}
             </div>
 
             <div className="flex items-center gap-0.5 text-amber-500 text-[11px] font-bold">

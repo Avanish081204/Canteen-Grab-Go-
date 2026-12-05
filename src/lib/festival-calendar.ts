@@ -3,9 +3,10 @@ import type { MenuItem } from '@/lib/store';
 
 export type CalendarDietaryRule =
   | 'normal'
+  | 'reduced-qty'
+  | 'fasting-vrat'
   | 'pure-veg'
   | 'jain-only'
-  | 'fasting-vrat'
   | 'closed-holiday';
 
 export type FestivalCategory =
@@ -21,7 +22,10 @@ export interface FestivalCalendarEvent {
   endDate: string;   // YYYY-MM-DD (local date)
   category: FestivalCategory;
   dietaryRule: CalendarDietaryRule;
-  hideNonVeg: boolean;
+  /** Keep items visible on menu, just reduce their daily stock quantity */
+  nonVegQtyPercent: number;       // 0..100 (e.g. 20 means keep 20% daily qty, don't remove completely)
+  normalSnacksQtyPercent: number; // 0..100 (e.g. 60 means reduce normal snacks prep to 60%)
+  hideNonVeg: boolean;            // Optional hard-hide toggle (false by default — reduces qty instead)
   enableFastingMenu: boolean;
   featuredItemIds: string[];
   pausedItemIds: string[];
@@ -37,6 +41,8 @@ export interface CalendarAutomationState {
   upcomingEvents: Array<FestivalCalendarEvent & { daysUntil: number }>;
   isHolidayClosed: boolean;
   closedReason: string;
+  nonVegQtyPercent: number;
+  normalSnacksQtyPercent: number;
   hideNonVeg: boolean;
   jainOnlyMode: boolean;
   enableFastingMenu: boolean;
@@ -45,7 +51,7 @@ export interface CalendarAutomationState {
   activeModeLabel: string;
 }
 
-const CALENDAR_STORAGE_KEY = 'canteen_festival_calendar_v1';
+const CALENDAR_STORAGE_KEY = 'canteen_festival_calendar_v2';
 const SETTINGS_KEY = 'festival_calendar_events';
 
 /** Format a Date as local YYYY-MM-DD (avoids IST midnight UTC shift). */
@@ -78,6 +84,8 @@ export interface FestivalPresetTemplate {
   title: string;
   category: FestivalCategory;
   dietaryRule: CalendarDietaryRule;
+  nonVegQtyPercent: number;
+  normalSnacksQtyPercent: number;
   hideNonVeg: boolean;
   enableFastingMenu: boolean;
   defaultDurationDays: number;
@@ -88,68 +96,78 @@ export interface FestivalPresetTemplate {
 export const FESTIVAL_PRESETS: FestivalPresetTemplate[] = [
   {
     key: 'navratri',
-    label: 'Navratri (9 Days Pure Veg + Vrat)',
-    title: 'Navratri Pure Veg & Vrat Special',
+    label: 'Navratri (9 Days • Reduce Qty + Vrat)',
+    title: 'Navratri Low-Prep & Vrat Menu',
     category: 'fasting',
     dietaryRule: 'fasting-vrat',
-    hideNonVeg: true,
+    nonVegQtyPercent: 20,
+    normalSnacksQtyPercent: 55,
+    hideNonVeg: false,
     enableFastingMenu: true,
     defaultDurationDays: 9,
-    expectedCrowdImpact: '90%+ students fast or avoid non-veg',
+    expectedCrowdImpact: '90% prefer Veg/Vrat — normal snacks & non-veg kept in reduced quantity',
     kitchenPrepNotes:
-      'Auto-hide all non-veg items. Stock Sabudana, roasted peanuts, sendha namak, curd, potatoes & fresh fruits for Vrat items.',
+      'Keep normal snacks & menu available, reduce Non-Veg batch to 20% and normal snacks to 55% daily qty. Add Sabudana Khichdi, Vada, Fruit Bowl & Lassi.',
   },
   {
     key: 'shravan',
-    label: 'Shravan / Somvar (Pure Veg Only)',
-    title: 'Shravan Pure Veg Menu',
+    label: 'Shravan / Somvar (Reduce Non-Veg Qty)',
+    title: 'Shravan Reduced Quantity Mode',
     category: 'festival',
-    dietaryRule: 'pure-veg',
-    hideNonVeg: true,
+    dietaryRule: 'reduced-qty',
+    nonVegQtyPercent: 25,
+    normalSnacksQtyPercent: 75,
+    hideNonVeg: false,
     enableFastingMenu: true,
     defaultDurationDays: 1,
-    expectedCrowdImpact: 'High demand for Pure Veg thali & Vrat snacks',
+    expectedCrowdImpact: 'Lower non-veg orders — keep limited stock so zero wastage happens',
     kitchenPrepNotes:
-      'Pause non-veg prep completely to prevent spoilage. Keep extra Veg Thali, Samosa & Vrat snacks ready.',
+      'Keep all regular snacks on menu with 75% prep qty; reduce Non-Veg items to 25% daily qty + enable Vrat specials.',
   },
   {
     key: 'mahashivratri',
-    label: 'Maha Shivratri / Ekadashi (Upwas)',
-    title: 'Maha Shivratri / Ekadashi Fasting Special',
+    label: 'Maha Shivratri / Ekadashi (Upwas + Low Snacks)',
+    title: 'Maha Shivratri / Ekadashi Upwas Menu',
     category: 'fasting',
     dietaryRule: 'fasting-vrat',
-    hideNonVeg: true,
+    nonVegQtyPercent: 15,
+    normalSnacksQtyPercent: 50,
+    hideNonVeg: false,
     enableFastingMenu: true,
     defaultDurationDays: 1,
-    expectedCrowdImpact: 'Heavy demand for Sabudana Khichdi, Vada, Lassi & Fruit Bowl',
+    expectedCrowdImpact: 'Heavy demand for Sabudana & Fruits; normal snacks demand cut in half',
     kitchenPrepNotes:
-      'Prepare Sabudana Khichdi & Vada batches before 9 AM rush. Non-veg items automatically hidden.',
+      'Keep normal snacks at 50% daily qty and Non-Veg at 15% qty instead of removing them. Prep Sabudana Khichdi & Lassi.',
   },
   {
     key: 'paryushan',
-    label: 'Paryushan / Jain Friendly Day',
-    title: 'Paryushan Satvik & Jain Menu',
+    label: 'Paryushan (Low Non-Veg + Jain Highlight)',
+    title: 'Paryushan Low-Stock & Jain Friendly',
     category: 'fasting',
-    dietaryRule: 'jain-only',
-    hideNonVeg: true,
+    dietaryRule: 'reduced-qty',
+    nonVegQtyPercent: 20,
+    normalSnacksQtyPercent: 70,
+    hideNonVeg: false,
     enableFastingMenu: false,
     defaultDurationDays: 8,
-    expectedCrowdImpact: 'Students prefer Jain & Satvik options without root veggies/non-veg',
+    expectedCrowdImpact: 'Higher Jain & Veg orders; normal snacks kept at 70% stock',
     kitchenPrepNotes:
-      'Highlight Jain Friendly items & keep separate preparation utensils clean. Non-veg automatically paused.',
+      'Keep normal snacks & menu available at reduced daily stock (70%) and keep Non-Veg at 20% limited batch.',
   },
   {
     key: 'festive-veg',
-    label: 'Ganeshotsav / Diwali / Holi (Pure Veg Festive)',
-    title: 'Campus Festive Pure Veg Menu',
+    label: 'Ganeshotsav / Diwali (Festive Qty Balance)',
+    title: 'Campus Festive Balanced Prep',
     category: 'festival',
-    dietaryRule: 'pure-veg',
-    hideNonVeg: true,
-    enableFastingMenu: false,
+    dietaryRule: 'reduced-qty',
+    nonVegQtyPercent: 30,
+    normalSnacksQtyPercent: 80,
+    hideNonVeg: false,
+    enableFastingMenu: true,
     defaultDurationDays: 3,
-    expectedCrowdImpact: 'High snack & sweet beverage rush between college events',
+    expectedCrowdImpact: 'High Veg snack & combo rush; limited non-veg qty',
     kitchenPrepNotes:
-      'Focus on Veg Combos, Samosa, Pav Bhaji, Cold Coffee & Festive sweets. Non-veg paused automatically.',
+      'Keep normal snacks available (80% batch) and Non-Veg at 30% batch so every student gets options without kitchen waste.',
   },
   {
     key: 'holiday',
@@ -157,7 +175,9 @@ export const FESTIVAL_PRESETS: FestivalPresetTemplate[] = [
     title: 'College Holiday — Canteen Closed',
     category: 'holiday',
     dietaryRule: 'closed-holiday',
-    hideNonVeg: true,
+    nonVegQtyPercent: 0,
+    normalSnacksQtyPercent: 0,
+    hideNonVeg: false,
     enableFastingMenu: false,
     defaultDurationDays: 1,
     expectedCrowdImpact: 'Campus closed — zero dine-in orders expected',
@@ -166,23 +186,62 @@ export const FESTIVAL_PRESETS: FestivalPresetTemplate[] = [
   },
 ];
 
+function normalizeEvent(raw: any): FestivalCalendarEvent {
+  return {
+    id: raw.id || `fest_${Date.now()}`,
+    title: raw.title || 'Festival Rule',
+    startDate: raw.startDate,
+    endDate: raw.endDate || raw.startDate,
+    category: raw.category || 'festival',
+    dietaryRule: raw.dietaryRule || 'reduced-qty',
+    nonVegQtyPercent:
+      typeof raw.nonVegQtyPercent === 'number'
+        ? raw.nonVegQtyPercent
+        : raw.dietaryRule === 'closed-holiday'
+        ? 0
+        : raw.dietaryRule === 'pure-veg' || raw.dietaryRule === 'fasting-vrat'
+        ? 20
+        : 100,
+    normalSnacksQtyPercent:
+      typeof raw.normalSnacksQtyPercent === 'number'
+        ? raw.normalSnacksQtyPercent
+        : raw.dietaryRule === 'closed-holiday'
+        ? 0
+        : raw.dietaryRule === 'fasting-vrat'
+        ? 55
+        : raw.dietaryRule === 'pure-veg' || raw.dietaryRule === 'reduced-qty'
+        ? 70
+        : 100,
+    hideNonVeg: Boolean(raw.hideNonVeg) && raw.dietaryRule === 'pure-veg' && raw.nonVegQtyPercent === 0,
+    enableFastingMenu: Boolean(raw.enableFastingMenu),
+    featuredItemIds: Array.isArray(raw.featuredItemIds) ? raw.featuredItemIds : [],
+    pausedItemIds: Array.isArray(raw.pausedItemIds) ? raw.pausedItemIds : [],
+    kitchenPrepNotes: raw.kitchenPrepNotes || '',
+    expectedCrowdImpact: raw.expectedCrowdImpact || '',
+    isActive: raw.isActive !== false,
+    updatedAt: raw.updatedAt || new Date().toISOString(),
+  };
+}
+
 function buildDefaultFestivalEvents(): FestivalCalendarEvent[] {
   const nowIso = new Date().toISOString();
   return [
     {
       id: 'fest_mokshada_ekadashi_2026',
-      title: 'Mokshada Ekadashi (Vrat & Pure Veg)',
+      title: 'Mokshada Ekadashi (Reduced Snacks + Vrat)',
       startDate: '2026-12-20',
       endDate: '2026-12-20',
       category: 'fasting',
       dietaryRule: 'fasting-vrat',
-      hideNonVeg: true,
+      nonVegQtyPercent: 20,
+      normalSnacksQtyPercent: 55,
+      hideNonVeg: false,
       enableFastingMenu: true,
       featuredItemIds: ['29', '30', '31', '32'],
       pausedItemIds: [],
       kitchenPrepNotes:
-        'Many students & faculty observe Ekadashi fast. Auto-enable Sabudana Khichdi, Sabudana Vada, Fruit Bowl & Lassi. Pause non-veg prep.',
-      expectedCrowdImpact: '80% Veg & Upwas preference',
+        'Keep normal snacks on menu at 55% daily qty and Non-Veg at 20% qty. Auto-enable Sabudana Khichdi, Vada, Fruit Bowl & Lassi.',
+      expectedCrowdImpact: 'Many students fast — reduced regular batch prevents leftover waste',
       isActive: true,
       updatedAt: nowIso,
     },
@@ -193,7 +252,9 @@ function buildDefaultFestivalEvents(): FestivalCalendarEvent[] {
       endDate: '2026-12-25',
       category: 'holiday',
       dietaryRule: 'closed-holiday',
-      hideNonVeg: true,
+      nonVegQtyPercent: 0,
+      normalSnacksQtyPercent: 0,
+      hideNonVeg: false,
       enableFastingMenu: false,
       featuredItemIds: [],
       pausedItemIds: [],
@@ -204,16 +265,18 @@ function buildDefaultFestivalEvents(): FestivalCalendarEvent[] {
     },
     {
       id: 'fest_makar_sankranti_2027',
-      title: 'Makar Sankranti Pure Veg Special',
+      title: 'Makar Sankranti Festive Menu',
       startDate: '2027-01-14',
       endDate: '2027-01-14',
       category: 'festival',
-      dietaryRule: 'pure-veg',
-      hideNonVeg: true,
+      dietaryRule: 'reduced-qty',
+      nonVegQtyPercent: 25,
+      normalSnacksQtyPercent: 75,
+      hideNonVeg: false,
       enableFastingMenu: false,
       featuredItemIds: ['13', '25', '19'],
       pausedItemIds: [],
-      kitchenPrepNotes: 'Serve Pure Veg Thali & Masala Chai specials; non-veg paused for the day.',
+      kitchenPrepNotes: 'Keep normal snacks at 75% qty and Non-Veg at 25% qty; highlight Veg Thali & Masala Chai.',
       expectedCrowdImpact: '85% Pure Veg preference',
       isActive: true,
       updatedAt: nowIso,
@@ -225,7 +288,9 @@ function buildDefaultFestivalEvents(): FestivalCalendarEvent[] {
       endDate: '2027-01-26',
       category: 'holiday',
       dietaryRule: 'closed-holiday',
-      hideNonVeg: true,
+      nonVegQtyPercent: 0,
+      normalSnacksQtyPercent: 0,
+      hideNonVeg: false,
       enableFastingMenu: false,
       featuredItemIds: [],
       pausedItemIds: [],
@@ -236,17 +301,19 @@ function buildDefaultFestivalEvents(): FestivalCalendarEvent[] {
     },
     {
       id: 'fest_mahashivratri_2027',
-      title: 'Maha Shivratri Upwas Menu',
+      title: 'Maha Shivratri (Upwas + Reduced Snacks Qty)',
       startDate: '2027-03-06',
       endDate: '2027-03-06',
       category: 'fasting',
       dietaryRule: 'fasting-vrat',
-      hideNonVeg: true,
+      nonVegQtyPercent: 15,
+      normalSnacksQtyPercent: 50,
+      hideNonVeg: false,
       enableFastingMenu: true,
       featuredItemIds: ['29', '30', '31', '32'],
       pausedItemIds: [],
       kitchenPrepNotes:
-        'High fasting turnout. Prep double batch of Sabudana Khichdi & Vada. Keep non-veg inventory paused.',
+        'Keep normal snacks at 50% daily qty & Non-Veg at 15% qty instead of removing them. Prep Sabudana Khichdi & Vada.',
       expectedCrowdImpact: '90% students observe fast / Pure Veg',
       isActive: true,
       updatedAt: nowIso,
@@ -258,7 +325,9 @@ function buildDefaultFestivalEvents(): FestivalCalendarEvent[] {
       endDate: '2027-03-22',
       category: 'holiday',
       dietaryRule: 'closed-holiday',
-      hideNonVeg: true,
+      nonVegQtyPercent: 0,
+      normalSnacksQtyPercent: 0,
+      hideNonVeg: false,
       enableFastingMenu: false,
       featuredItemIds: [],
       pausedItemIds: [],
@@ -269,50 +338,56 @@ function buildDefaultFestivalEvents(): FestivalCalendarEvent[] {
     },
     {
       id: 'fest_chaitra_navratri_2027',
-      title: 'Chaitra Navratri (9 Days Pure Veg & Vrat)',
+      title: 'Chaitra Navratri (9 Days • Reduced Qty + Vrat)',
       startDate: '2027-04-07',
       endDate: '2027-04-15',
       category: 'fasting',
       dietaryRule: 'fasting-vrat',
-      hideNonVeg: true,
+      nonVegQtyPercent: 20,
+      normalSnacksQtyPercent: 55,
+      hideNonVeg: false,
       enableFastingMenu: true,
       featuredItemIds: ['29', '30', '31', '32', '13'],
       pausedItemIds: [],
       kitchenPrepNotes:
-        '9-day Navratri schedule: Non-veg auto-hidden daily. Stock Sabudana, Fruits, Curd, Peanuts & Paneer.',
-      expectedCrowdImpact: '90%+ students avoid non-veg & prefer Vrat/Veg meals',
+        '9-day Navratri schedule: Normal snacks kept at 55% daily qty, Non-Veg kept at 20% qty, Vrat dishes auto-enabled.',
+      expectedCrowdImpact: '90%+ prefer Veg/Vrat — reduced qty eliminates waste',
       isActive: true,
       updatedAt: nowIso,
     },
     {
       id: 'fest_ganesh_chaturthi_2027',
-      title: 'Ganesh Chaturthi Festive Pure Veg',
+      title: 'Ganesh Chaturthi Festive Balanced Qty',
       startDate: '2027-09-04',
       endDate: '2027-09-08',
       category: 'festival',
-      dietaryRule: 'pure-veg',
-      hideNonVeg: true,
+      dietaryRule: 'reduced-qty',
+      nonVegQtyPercent: 25,
+      normalSnacksQtyPercent: 80,
+      hideNonVeg: false,
       enableFastingMenu: true,
       featuredItemIds: ['1', '2', '4', '13', '25'],
       pausedItemIds: [],
-      kitchenPrepNotes: 'Pure Veg + Festive snacks mode during Ganeshotsav.',
+      kitchenPrepNotes: 'Keep snacks at 80% & Non-Veg at 25% daily qty during Ganeshotsav.',
       expectedCrowdImpact: '90% Pure Veg preference across campus',
       isActive: true,
       updatedAt: nowIso,
     },
     {
       id: 'fest_sharad_navratri_2027',
-      title: 'Sharad Navratri (9 Days Vrat & Pure Veg)',
+      title: 'Sharad Navratri (9 Days • Reduced Qty + Vrat)',
       startDate: '2027-09-30',
       endDate: '2027-10-08',
       category: 'fasting',
       dietaryRule: 'fasting-vrat',
-      hideNonVeg: true,
+      nonVegQtyPercent: 20,
+      normalSnacksQtyPercent: 55,
+      hideNonVeg: false,
       enableFastingMenu: true,
       featuredItemIds: ['29', '30', '31', '32', '13'],
       pausedItemIds: [],
       kitchenPrepNotes:
-        'Major 9-day Navratri festival: Auto-hide all non-veg, enable all Vrat dishes & Pure Veg meals.',
+        'Major 9-day Navratri: Normal snacks at 55% qty, Non-Veg at 20% qty, Vrat items live daily.',
       expectedCrowdImpact: '92% students eat Pure Veg or Upwas food',
       isActive: true,
       updatedAt: nowIso,
@@ -324,7 +399,9 @@ function buildDefaultFestivalEvents(): FestivalCalendarEvent[] {
       endDate: '2027-11-01',
       category: 'holiday',
       dietaryRule: 'closed-holiday',
-      hideNonVeg: true,
+      nonVegQtyPercent: 0,
+      normalSnacksQtyPercent: 0,
+      hideNonVeg: false,
       enableFastingMenu: false,
       featuredItemIds: [],
       pausedItemIds: [],
@@ -341,7 +418,7 @@ function readLocalEvents(): FestivalCalendarEvent[] | null {
     const raw = localStorage.getItem(CALENDAR_STORAGE_KEY);
     if (!raw) return null;
     const parsed = JSON.parse(raw);
-    if (Array.isArray(parsed)) return parsed;
+    if (Array.isArray(parsed)) return parsed.map(normalizeEvent);
     return null;
   } catch {
     return null;
@@ -375,7 +452,7 @@ export async function fetchCalendarEvents(): Promise<FestivalCalendarEvent[]> {
       .maybeSingle();
 
     if (!error && data?.value && Array.isArray((data.value as any).events)) {
-      const remoteEvents = (data.value as any).events as FestivalCalendarEvent[];
+      const remoteEvents = ((data.value as any).events as any[]).map(normalizeEvent);
       writeLocalEvents(remoteEvents);
       return remoteEvents;
     }
@@ -389,12 +466,15 @@ export async function fetchCalendarEvents(): Promise<FestivalCalendarEvent[]> {
 export async function saveCalendarEvents(
   events: FestivalCalendarEvent[]
 ): Promise<{ success: boolean; error?: string }> {
-  const sorted = [...events].sort((a, b) => a.startDate.localeCompare(b.startDate));
+  const sorted = [...events]
+    .map(normalizeEvent)
+    .sort((a, b) => a.startDate.localeCompare(b.startDate));
   writeLocalEvents(sorted);
 
   // Notify current browser tabs immediately
   window.dispatchEvent(new CustomEvent('festivalCalendarUpdated', { detail: sorted }));
   window.dispatchEvent(new Event('menuUpdated'));
+  window.dispatchEvent(new Event('inventoryUpdated'));
 
   try {
     const { error } = await supabase.from('canteen_settings').upsert({
@@ -445,6 +525,8 @@ export function getCalendarAutomationState(
 
   let isHolidayClosed = false;
   let closedReason = '';
+  let nonVegQtyPercent = 100;
+  let normalSnacksQtyPercent = 100;
   let hideNonVeg = false;
   let jainOnlyMode = false;
   let enableFastingMenu = false;
@@ -455,14 +537,17 @@ export function getCalendarAutomationState(
     if (ev.dietaryRule === 'closed-holiday') {
       isHolidayClosed = true;
       closedReason = `${ev.title} — Kitchen Closed Today`;
+      nonVegQtyPercent = 0;
+      normalSnacksQtyPercent = 0;
+    } else {
+      nonVegQtyPercent = Math.min(nonVegQtyPercent, ev.nonVegQtyPercent ?? 100);
+      normalSnacksQtyPercent = Math.min(normalSnacksQtyPercent, ev.normalSnacksQtyPercent ?? 100);
     }
-    if (
-      ev.hideNonVeg ||
-      ev.dietaryRule === 'pure-veg' ||
-      ev.dietaryRule === 'jain-only' ||
-      ev.dietaryRule === 'fasting-vrat'
-    ) {
-      hideNonVeg = true;
+
+    if (ev.hideNonVeg || nonVegQtyPercent === 0) {
+      if (ev.dietaryRule !== 'closed-holiday' && ev.hideNonVeg) {
+        hideNonVeg = true;
+      }
     }
     if (ev.dietaryRule === 'jain-only') {
       jainOnlyMode = true;
@@ -483,19 +568,17 @@ export function getCalendarAutomationState(
     .filter((ev) => ev.daysUntil >= 1 && ev.daysUntil <= 21)
     .sort((a, b) => a.daysUntil - b.daysUntil);
 
-  let activeModeLabel = 'Normal Daily Menu (All Items)';
+  let activeModeLabel = 'Normal Daily Menu (100% Standard Stock)';
   if (isHolidayClosed) {
     activeModeLabel = `Holiday Closed (${activeEvents.find((e) => e.dietaryRule === 'closed-holiday')?.title})`;
-  } else if (jainOnlyMode) {
-    activeModeLabel = 'Jain / Satvik Only Mode Active';
-  } else if (enableFastingMenu && hideNonVeg) {
-    activeModeLabel = 'Pure Veg + Vrat / Fasting Menu Auto-Active';
-  } else if (hideNonVeg) {
-    activeModeLabel = 'Pure Veg Mode Auto-Active (Non-Veg Paused)';
-  } else if (enableFastingMenu) {
-    activeModeLabel = 'Vrat / Fasting Specials Enabled';
   } else if (activeEvents.length > 0) {
-    activeModeLabel = `Event Active: ${activeEvents[0].title}`;
+    const parts: string[] = [];
+    if (normalSnacksQtyPercent < 100) parts.push(`Snacks ${normalSnacksQtyPercent}% Qty`);
+    if (nonVegQtyPercent < 100) parts.push(`Non-Veg ${nonVegQtyPercent}% Qty`);
+    if (enableFastingMenu) parts.push('Vrat Specials ON');
+    activeModeLabel = parts.length > 0
+      ? `${activeEvents[0].title}: ${parts.join(' • ')}`
+      : activeEvents[0].title;
   }
 
   return {
@@ -504,6 +587,8 @@ export function getCalendarAutomationState(
     upcomingEvents,
     isHolidayClosed,
     closedReason,
+    nonVegQtyPercent,
+    normalSnacksQtyPercent,
     hideNonVeg,
     jainOnlyMode,
     enableFastingMenu,
@@ -513,55 +598,84 @@ export function getCalendarAutomationState(
   };
 }
 
+/** Determine what daily quantity % applies to a single MenuItem under today's rules. */
+export function getItemDailyQtyPercent(
+  item: Pick<MenuItem, 'id' | 'category' | 'dietary' | 'isCombo'>,
+  state: CalendarAutomationState
+): number {
+  if (state.isHolidayClosed || state.pausedItemIds.has(item.id)) return 0;
+  if (item.dietary === 'non-veg') {
+    return state.hideNonVeg ? 0 : state.nonVegQtyPercent;
+  }
+  if (item.category === 'Snacks' || item.category === 'Sandwich/Burger' || item.category === 'Chinese') {
+    return item.dietary === 'fasting' ? 100 : state.normalSnacksQtyPercent;
+  }
+  return 100;
+}
+
+/** Compute today's effective available stock quantity without overwriting permanent base stock. */
+export function computeFestivalAdjustedStock(
+  baseStock: number,
+  qtyPercent: number,
+  defaultBatchSize: number = 100
+): number {
+  if (qtyPercent >= 100) return baseStock;
+  if (qtyPercent <= 0) return 0;
+  const baseline = Math.max(baseStock, defaultBatchSize);
+  const reservedReduction = Math.round(baseline * (1 - qtyPercent / 100));
+  return Math.max(0, baseStock - reservedReduction);
+}
+
 /**
- * Automatically updates daily menu availability according to today's festival calendar rules.
- * - Seasonal fasting items (`dietary === 'fasting'`) are hidden on normal days and auto-enabled on Vrat/Fasting days.
- * - Non-veg items (`dietary === 'non-veg'`) are auto-hidden on Pure Veg / Fasting / Jain festival days.
- * - Jain-only days filter down to Jain/Fasting dishes.
- * - Custom featured/paused item IDs on active events are automatically applied.
+ * Automatically updates daily menu quantities according to today's festival calendar rules:
+ * - Normal snacks & regular menu items STAY ON THE MENU (never removed daily).
+ * - Their daily `stock_quantity` is automatically scaled down by the festival percentage (e.g., 55% or 20%).
+ * - Seasonal Vrat/Fasting items (`dietary === 'fasting'`) auto-activate when a Fasting event is active.
  */
 export function applyCalendarRulesToMenu(
   items: MenuItem[],
   events: FestivalCalendarEvent[] = getCachedCalendarEvents(),
-  dateStr: string = toLocalDateString()
+  dateStr: string = toLocalDateString(),
+  localStockMap: Record<string, { stock: number; threshold: number }> = {}
 ): MenuItem[] {
   const state = getCalendarAutomationState(events, dateStr);
 
   return items.map((item) => {
+    const baseStock =
+      typeof item.stock_quantity === 'number'
+        ? item.stock_quantity
+        : (localStockMap[item.id]?.stock ?? 100);
+
+    const qtyPercent = getItemDailyQtyPercent(item, state);
+    const effectiveStock = computeFestivalAdjustedStock(baseStock, qtyPercent);
+
     let nextAvailable = item.isAvailable;
 
-    // 1. Seasonal fasting items stay hidden on normal days unless enabled by calendar
+    // Seasonal fasting items stay hidden on normal days unless enabled by calendar
     if (item.dietary === 'fasting') {
       nextAvailable = state.enableFastingMenu || state.featuredItemIds.has(item.id);
     }
 
-    // 2. Non-veg items automatically pause on Pure Veg / Navratri / Shravan / Jain days
-    if (state.hideNonVeg && item.dietary === 'non-veg') {
+    // Only hide if quantity percentage was explicitly set to 0% or hard-hide checked or sold out
+    if (qtyPercent <= 0) {
       nextAvailable = false;
+    } else if (item.dietary !== 'fasting') {
+      nextAvailable = effectiveStock > 0 ? item.isAvailable : false;
     }
 
-    // 3. Jain-only days restrict menu to Jain / Fasting / explicitly featured dishes
-    if (
-      state.jainOnlyMode &&
-      item.dietary !== 'jain' &&
-      item.dietary !== 'fasting' &&
-      !state.featuredItemIds.has(item.id)
-    ) {
-      nextAvailable = false;
-    }
-
-    // 4. Event-level explicit featured / paused overrides (respecting hideNonVeg)
+    // Event-level explicit featured / paused overrides
     if (state.featuredItemIds.has(item.id)) {
-      if (!(state.hideNonVeg && item.dietary === 'non-veg')) {
-        nextAvailable = true;
-      }
+      nextAvailable = true;
     }
     if (state.pausedItemIds.has(item.id)) {
       nextAvailable = false;
     }
 
-    return nextAvailable === item.isAvailable
-      ? item
-      : { ...item, isAvailable: nextAvailable };
+    return {
+      ...item,
+      isAvailable: nextAvailable,
+      stock_quantity: nextAvailable ? effectiveStock : 0,
+      dailyQtyPercent: qtyPercent,
+    };
   });
 }

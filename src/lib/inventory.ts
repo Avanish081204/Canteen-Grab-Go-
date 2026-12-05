@@ -1,8 +1,16 @@
 import { supabase } from '@/integrations/supabase/client';
 import { MenuItem } from '@/lib/store';
+import {
+  fetchCalendarEvents,
+  getCalendarAutomationState,
+  getItemDailyQtyPercent,
+  computeFestivalAdjustedStock,
+} from '@/lib/festival-calendar';
 
 export interface InventoryItem extends MenuItem {
   stock_quantity: number;
+  base_stock_quantity: number;
+  daily_qty_percent: number;
   low_stock_threshold: number;
 }
 
@@ -64,10 +72,12 @@ export async function fetchInventory(): Promise<InventoryItem[]> {
     }
 
     const localMap = getLocalStockMap();
+    const calendarEvents = await fetchCalendarEvents();
+    const calState = getCalendarAutomationState(calendarEvents);
 
     return data.map((dbItem: any) => {
       const local = localMap[dbItem.id];
-      const stock = dbItem.stock_quantity !== undefined && dbItem.stock_quantity !== null
+      const baseStock = dbItem.stock_quantity !== undefined && dbItem.stock_quantity !== null
         ? Number(dbItem.stock_quantity)
         : (local?.stock ?? 100);
 
@@ -75,7 +85,18 @@ export async function fetchInventory(): Promise<InventoryItem[]> {
         ? Number(dbItem.low_stock_threshold)
         : (local?.threshold ?? 10);
 
-      const isAvailable = stock > 0 ? (dbItem.is_available ?? true) : false;
+      const qtyPercent = getItemDailyQtyPercent(
+        {
+          id: dbItem.id,
+          category: dbItem.category,
+          dietary: dbItem.dietary,
+          isCombo: dbItem.is_combo,
+        },
+        calState
+      );
+
+      const adjustedStock = computeFestivalAdjustedStock(baseStock, qtyPercent);
+      const isAvailable = adjustedStock > 0 ? (dbItem.is_available ?? true) : false;
 
       return {
         id: dbItem.id,
@@ -87,7 +108,9 @@ export async function fetchInventory(): Promise<InventoryItem[]> {
         isCombo: dbItem.is_combo,
         isAvailable,
         dietary: dbItem.dietary,
-        stock_quantity: stock,
+        stock_quantity: adjustedStock,
+        base_stock_quantity: baseStock,
+        daily_qty_percent: qtyPercent,
         low_stock_threshold: threshold,
       };
     });
@@ -107,7 +130,7 @@ export async function updateStock(
   try {
     const items = await fetchInventory();
     const target = items.find((i) => i.id === itemId);
-    const prevQuantity = target ? target.stock_quantity : 100;
+    const prevQuantity = target ? target.base_stock_quantity : 100;
     const change = newQuantity - prevQuantity;
     const isAvail = newQuantity > 0;
 
@@ -160,7 +183,7 @@ export async function restockItem(
 ): Promise<boolean> {
   const items = await fetchInventory();
   const target = items.find((i) => i.id === itemId);
-  const current = target ? target.stock_quantity : 0;
+  const current = target ? target.base_stock_quantity : 0;
   return updateStock(itemId, current + addQuantity, 'restock', notes, performedBy);
 }
 
@@ -174,7 +197,7 @@ export async function recordWaste(
   try {
     const items = await fetchInventory();
     const target = items.find((i) => i.id === itemId);
-    const current = target ? target.stock_quantity : 0;
+    const current = target ? target.base_stock_quantity : 0;
     const newQty = Math.max(0, current - wasteQuantity);
     const loss = target ? target.price * wasteQuantity : 0;
 
@@ -215,7 +238,7 @@ export async function decrementStockForOrder(
       const allItems = await fetchInventory();
       const target = allItems.find((i) => i.id === item.id);
       if (target) {
-        const nextQty = Math.max(0, target.stock_quantity - item.quantity);
+        const nextQty = Math.max(0, target.base_stock_quantity - item.quantity);
         await updateStock(
           item.id,
           nextQty,
