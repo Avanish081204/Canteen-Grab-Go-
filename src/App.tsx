@@ -2,7 +2,9 @@ import { Toaster } from "@/components/ui/toaster";
 import { Toaster as Sonner } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom";
+import { BrowserRouter, Routes, Route, Navigate, useLocation } from "react-router-dom";
+import { useEffect } from "react";
+import { setActiveTable, setOrderType } from "./lib/store";
 import Header from "./components/Header";
 import Index from "./pages/Index";
 import Offers from "./pages/Offers";
@@ -38,6 +40,30 @@ import { ThemeProvider } from "next-themes";
 
 const queryClient = new QueryClient();
 
+/**
+ * Syncs Table QR vs General Counter / Website default order mode:
+ * - Visiting `/?table=Table 3` sets active table & defaults orderType to `dine-in`
+ * - Visiting `/?source=counter` clears table & defaults orderType to `take-away`
+ */
+function TableSessionInitializer() {
+  const location = useLocation();
+
+  useEffect(() => {
+    const params = new URLSearchParams(location.search);
+    const tableParam = params.get('table');
+    const sourceParam = params.get('source');
+
+    if (tableParam && tableParam.trim()) {
+      setActiveTable(tableParam.trim());
+    } else if (sourceParam === 'counter') {
+      setActiveTable(null);
+      setOrderType('take-away');
+    }
+  }, [location.search]);
+
+  return null;
+}
+
 const App = () => (
   <QueryClientProvider client={queryClient}>
     <ThemeProvider attribute="class" defaultTheme="system" enableSystem disableTransitionOnChange>
@@ -45,6 +71,7 @@ const App = () => (
         <Toaster />
         <Sonner position="top-center" richColors />
         <BrowserRouter>
+          <TableSessionInitializer />
           <NotificationProvider>
             <ScrollRestoration />
             <Header />

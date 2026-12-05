@@ -26,7 +26,7 @@ export default function CanteenQR() {
   const originUrl = CANTEEN_ORIGINAL_URL;
 
   const targetUrl = selectedTable === 'all'
-    ? originUrl
+    ? `${originUrl}/?source=counter`
     : `${originUrl}/?table=${encodeURIComponent(selectedTable)}`;
 
   const handleCopyLink = () => {

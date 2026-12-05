@@ -18,6 +18,7 @@ import {
   getCart,
   getCartTotal,
   getOrderType,
+  getActiveTable,
   createOrder,
   departments,
   timeSlots,
@@ -48,6 +49,7 @@ export default function Checkout() {
   const [cart, setCart] = useState<CartItem[]>([]);
   const [total, setTotal] = useState(0);
   const [orderType, setOrderTypeState] = useState<OrderType | null>(null);
+  const [activeTable, setActiveTableState] = useState<string | null>(() => getActiveTable());
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [razorpayLoaded, setRazorpayLoaded] = useState(false);
 
@@ -143,8 +145,9 @@ export default function Checkout() {
       });
     }
 
-    const type = getOrderType() || 'dine-in';
+    const type = getOrderType() || 'take-away';
     setOrderTypeState(type);
+    setActiveTableState(getActiveTable());
     setCart(getCart());
     setTotal(getCartTotal());
 
@@ -183,7 +186,12 @@ export default function Checkout() {
               customerName: name || undefined,
               customerPhone: phone || undefined,
               department: orderType === 'staff-delivery' ? department : undefined,
-              location: orderType === 'staff-delivery' ? location : undefined,
+              location:
+                orderType === 'staff-delivery'
+                  ? location
+                  : orderType === 'dine-in' && activeTable
+                  ? activeTable
+                  : undefined,
               timeSlot: finalTimeSlot,
             }, 'upi', 'paid');
 
@@ -281,7 +289,12 @@ export default function Checkout() {
         customerName: name || undefined,
         customerPhone: phone || undefined,
         department: orderType === 'staff-delivery' ? department : undefined,
-        location: orderType === 'staff-delivery' ? location : undefined,
+        location:
+          orderType === 'staff-delivery'
+            ? location
+            : orderType === 'dine-in' && activeTable
+            ? activeTable
+            : undefined,
         timeSlot: finalTimeSlot,
       }, 'cash', 'pending');
 
@@ -343,6 +356,7 @@ export default function Checkout() {
             </button>
             <span className="text-sm font-medium bg-muted px-3 py-1 rounded-full">
               {orderType && orderTypeLabels[orderType]}
+              {orderType === 'dine-in' && activeTable ? ` • ${activeTable}` : ''}
             </span>
           </div>
         </div>

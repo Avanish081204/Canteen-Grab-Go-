@@ -6,6 +6,7 @@ import { useProfile } from '@/hooks/use-profile';
 import { useNotifications } from '@/hooks/use-notifications';
 import OrderCard from '@/components/OrderCard';
 import CanteenStatusToggle from '@/components/CanteenStatusToggle';
+import TableCleanAlerts from '@/components/TableCleanAlerts';
 import {
   fetchCalendarEvents,
   getCachedCalendarEvents,
@@ -162,6 +163,9 @@ export default function StaffDashboard() {
 
           {/* Master Canteen ON/OFF Switch */}
           <CanteenStatusToggle className="mb-4" />
+
+          {/* Live Table Cleaning Requests from Seated Students */}
+          <TableCleanAlerts className="mb-4" staffLabel="Kitchen Staff" />
 
           {/* Festival & Daily Menu Automation Strip (Staff & Admin Only) */}
           <div

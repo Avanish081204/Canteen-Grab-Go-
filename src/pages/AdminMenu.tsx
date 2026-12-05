@@ -4,6 +4,7 @@ import { ArrowLeft, Plus, RefreshCw, ClipboardList, Download, Edit, Search, Uten
 import { supabase } from '@/integrations/supabase/client';
 import AdminSubNav from '@/components/AdminSubNav';
 import CanteenStatusToggle from '@/components/CanteenStatusToggle';
+import TableCleanAlerts from '@/components/TableCleanAlerts';
 import { 
   MenuItem, 
   Order, 
@@ -324,6 +325,9 @@ export default function AdminMenu() {
       <main className="container mx-auto px-3 sm:px-4 py-4">
         {/* Master Canteen ON/OFF Switch */}
         <CanteenStatusToggle className="mb-4" />
+
+        {/* Live Table Cleaning Requests */}
+        <TableCleanAlerts className="mb-4" staffLabel="Admin" />
 
         <Tabs defaultValue="menu" className="w-full">
           <TabsList className="mb-4 w-full sm:w-auto grid grid-cols-2">

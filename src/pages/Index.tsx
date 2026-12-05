@@ -26,6 +26,8 @@ import CanteenClosedNotice from '@/components/CanteenClosedNotice';
 import {
   setOrderType,
   getOrderType,
+  getActiveTable,
+  setActiveTable,
   fetchAllReviews,
   fetchMenuItems,
   Review,
@@ -33,6 +35,8 @@ import {
   fetchStaffOrders,
   OrderType,
 } from '@/lib/store';
+import { requestTableClean } from '@/lib/table-service';
+import { toast } from 'sonner';
 import { useKitchenStatus } from '@/lib/kitchen-status';
 
 const CATEGORY_ITEMS = [
@@ -77,7 +81,10 @@ export default function Index() {
   const navigate = useNavigate();
   const kitchenStatus = useKitchenStatus();
   const categoryScrollRef = useRef<HTMLDivElement>(null);
-  const [currentOrderType, setCurrentOrderType] = useState<OrderType>(() => getOrderType() || 'dine-in');
+  const [currentOrderType, setCurrentOrderType] = useState<OrderType>(() => getOrderType() || 'take-away');
+  const [activeTable, setActiveTableState] = useState<string | null>(() => getActiveTable());
+  const [tableCleanSent, setTableCleanSent] = useState(false);
+  const [sendingClean, setSendingClean] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
   const [allItems, setAllItems] = useState<MenuItem[]>([]);
   const [activeTab, setActiveTab] = useState<'all' | 'specials' | 'veg' | 'under50'>('all');
@@ -103,6 +110,13 @@ export default function Index() {
     window.addEventListener('menuUpdated', loadMenu);
     window.addEventListener('festivalCalendarUpdated', loadMenu);
 
+    const syncTableAndMode = () => {
+      setActiveTableState(getActiveTable());
+      setCurrentOrderType(getOrderType());
+    };
+    window.addEventListener('tableSessionUpdated', syncTableAndMode);
+    window.addEventListener('orderTypeUpdated', syncTableAndMode);
+
     fetchStaffOrders().then(orders => {
       const ready = orders
         .filter(o => o.status === 'ready' && o.type !== 'staff-delivery')
@@ -114,8 +128,24 @@ export default function Index() {
     return () => {
       window.removeEventListener('menuUpdated', loadMenu);
       window.removeEventListener('festivalCalendarUpdated', loadMenu);
+      window.removeEventListener('tableSessionUpdated', syncTableAndMode);
+      window.removeEventListener('orderTypeUpdated', syncTableAndMode);
     };
   }, []);
+
+  const handleRequestTableClean = async () => {
+    if (!activeTable || sendingClean) return;
+    setSendingClean(true);
+    const res = await requestTableClean(activeTable);
+    setSendingClean(false);
+    setTableCleanSent(true);
+    if (res.alreadyRequested) {
+      toast.info(`${activeTable} cleaning request is already active — Staff notified!`);
+    } else {
+      toast.success(`Table clean request sent to Staff & Admin for ${activeTable}!`);
+    }
+    setTimeout(() => setTableCleanSent(false), 45000);
+  };
 
   const handleOrderTypeChange = (type: OrderType) => {
     if (type === 'staff-delivery') {
@@ -225,6 +255,52 @@ export default function Index() {
       </div>
 
       <div className="container mx-auto max-w-6xl px-3 sm:px-4 pt-3 sm:pt-5 space-y-6">
+        {/* ── Table Seated Banner + Table Clean Button (Shown ONLY for Table QR Users) ── */}
+        {activeTable && (
+          <div className="rounded-2xl border border-sky-500/30 bg-sky-500/10 p-3 sm:p-3.5 flex flex-wrap items-center justify-between gap-2.5 animate-fade-in">
+            <div className="flex items-center gap-2.5 min-w-0">
+              <div className="w-8 h-8 rounded-xl bg-sky-500 text-white flex items-center justify-center flex-shrink-0 shadow-2xs">
+                <UtensilsCrossed className="w-4 h-4" />
+              </div>
+              <div className="min-w-0">
+                <p className="text-xs sm:text-sm font-extrabold text-foreground truncate">
+                  Seated at {activeTable} • Dine-In Mode Active
+                </p>
+                <p className="text-[11px] text-muted-foreground">
+                  Need your table wiped or plates cleared? Tap Table Clean below.
+                </p>
+              </div>
+            </div>
+
+            <div className="flex items-center gap-2 flex-shrink-0">
+              <button
+                type="button"
+                onClick={handleRequestTableClean}
+                disabled={sendingClean}
+                className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-extrabold shadow-xs transition-all active:scale-95 cursor-pointer ${
+                  tableCleanSent
+                    ? 'bg-emerald-600 text-white'
+                    : 'bg-amber-500 hover:bg-amber-600 text-white'
+                }`}
+              >
+                <Sparkles className="w-3.5 h-3.5" />
+                <span>{tableCleanSent ? 'Clean Request Sent ✓' : 'Table Clean'}</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setActiveTable(null);
+                  setOrderType('take-away');
+                  toast.info('Switched to Counter Take Away mode');
+                }}
+                className="text-[11px] font-bold text-muted-foreground hover:text-foreground px-2 py-1 rounded-lg hover:bg-muted/60 transition-colors cursor-pointer"
+              >
+                Counter Mode
+              </button>
+            </div>
+          </div>
+        )}
+
         {/* ── Real Search Bar ────────────────────────────────────────── */}
         <form onSubmit={handleSearchSubmit} className="relative">
           <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />

@@ -18,6 +18,7 @@ export type NotificationType =
   | 'order_collected'
   | 'order_delivered'
   | 'new_order'        // staff/admin only
+  | 'table_clean'      // staff/admin only
   | 'promo'
   | 'system';
 
@@ -488,7 +489,7 @@ export function NotificationProvider({ children }: { children: React.ReactNode }
         const soundType =
           notif.type === 'order_ready'
             ? 'food-ready'
-            : notif.type === 'new_order'
+            : notif.type === 'new_order' || notif.type === 'table_clean'
             ? 'service-bell'
             : selectedTone;
         playSoundAsset(soundType);
@@ -496,7 +497,7 @@ export function NotificationProvider({ children }: { children: React.ReactNode }
 
       // In-app Toast Banner
       if (!options?.skipToast) {
-        const isStaffAlert = notif.type === 'new_order';
+        const isStaffAlert = notif.type === 'new_order' || notif.type === 'table_clean';
         triggerToast(notif.title, notif.message, notif.icon, notif.orderToken, isStaffAlert, navigate);
       }
 
@@ -902,8 +903,57 @@ export function NotificationProvider({ children }: { children: React.ReactNode }
       )
       .subscribe();
 
+    const handleTableCleanAlert = (req: any) => {
+      if (role !== 'staff' && role !== 'admin') return;
+      if (!req?.id || !req?.tableName) return;
+      const eventKey = `table-clean-${req.id}`;
+      if (processedIdsRef.current.has(eventKey)) return;
+      processedIdsRef.current.add(eventKey);
+
+      addNotification({
+        type: 'table_clean',
+        title: `Table Clean Request • ${req.tableName}`,
+        message: req.note
+          ? `${req.tableName} needs cleaning (${req.note}).`
+          : `Customer at ${req.tableName} requested table cleaning.`,
+        icon: '',
+        actionUrl: role === 'admin' ? '/admin/menu' : '/staff/dashboard',
+      });
+    };
+
+    const onLocalTableClean = (e: any) => {
+      handleTableCleanAlert(e?.detail);
+    };
+    window.addEventListener('tableCleanNotificationEvent', onLocalTableClean);
+
+    const broadcastChan = supabase
+      .channel('canteen-realtime-broadcast')
+      .on('broadcast', { event: 'table_clean_requested' }, (msg: any) => {
+        handleTableCleanAlert(msg?.payload);
+      })
+      .subscribe();
+
+    const settingsChan = supabase
+      .channel('table-clean-settings-notifications')
+      .on(
+        'postgres_changes',
+        { event: '*', schema: 'public', table: 'canteen_settings' },
+        (payload: any) => {
+          if (payload?.new?.key === 'table_clean_requests') {
+            const reqs = payload.new?.value?.requests;
+            if (Array.isArray(reqs) && reqs.length > 0 && reqs[0].status === 'pending') {
+              handleTableCleanAlert(reqs[0]);
+            }
+          }
+        }
+      )
+      .subscribe();
+
     return () => {
+      window.removeEventListener('tableCleanNotificationEvent', onLocalTableClean);
       supabase.removeChannel(channel);
+      supabase.removeChannel(broadcastChan);
+      supabase.removeChannel(settingsChan);
     };
   }, [role, addNotification, isTargetOrder]);
 

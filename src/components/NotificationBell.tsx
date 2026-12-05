@@ -66,6 +66,11 @@ function renderNotificationBadge(type: string) {
         icon: <BellRing className="w-4 h-4 text-primary" />,
         bg: 'bg-primary/10 border-primary/20',
       };
+    case 'table_clean':
+      return {
+        icon: <Sparkles className="w-4 h-4 text-amber-600 dark:text-amber-400" />,
+        bg: 'bg-amber-500/15 border-amber-500/30',
+      };
     case 'promo':
       return {
         icon: <Sparkles className="w-4 h-4 text-violet-600 dark:text-violet-400" />,

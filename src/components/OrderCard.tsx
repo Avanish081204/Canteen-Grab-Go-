@@ -124,6 +124,14 @@ export default function OrderCard({ order, onStatusUpdate, isStaff = false }: Or
           <span className="text-base sm:text-lg font-extrabold text-primary">₹{order.total}</span>
         </div>
 
+        {/* Table Badge for Dine-In Orders */}
+        {order.type === 'dine-in' && order.location && (
+          <div className="mt-3 px-2.5 py-1.5 rounded-xl bg-sky-500/10 border border-sky-500/25 text-sky-700 dark:text-sky-300 text-xs font-bold flex items-center justify-between">
+            <span>Seated Order</span>
+            <span>{order.location}</span>
+          </div>
+        )}
+
         {/* Staff Delivery Details */}
         {order.type === 'staff-delivery' && isStaff && (
           <div className="mt-3 pt-3 border-t border-border/50 space-y-1.5 text-xs bg-muted/40 rounded-xl p-3">

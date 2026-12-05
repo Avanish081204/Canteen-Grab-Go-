@@ -157,10 +157,12 @@ export const STAFF_CREDENTIALS = {
 
 export const STAFF_DELIVERY_CODE = 'STAFF123';
 
-// LocalStorage keys
+// LocalStorage / SessionStorage keys
 const CART_KEY = 'canteen_cart';
 const ORDERS_KEY = 'canteen_orders';
 const ORDER_TYPE_KEY = 'canteen_order_type';
+const ORDER_TYPE_SESSION_KEY = 'canteen_order_type_session';
+const ACTIVE_TABLE_KEY = 'canteen_active_table';
 const TOKEN_COUNTERS_KEY = 'canteen_token_counters_v2';
 
 // Token counters - resets daily
@@ -292,22 +294,55 @@ export function getCartTotal(): number {
   return getCart().reduce((sum, item) => sum + (item.customizedPrice ?? item.price) * item.quantity, 0);
 }
 
-// Order type functions
-export function getOrderType(): OrderType {
-  const stored = localStorage.getItem(ORDER_TYPE_KEY) as OrderType | null;
-  if (!stored) {
-    localStorage.setItem(ORDER_TYPE_KEY, 'dine-in');
-    return 'dine-in';
+// Table session & Order type functions
+export function getActiveTable(): string | null {
+  try {
+    return sessionStorage.getItem(ACTIVE_TABLE_KEY);
+  } catch {
+    return null;
   }
-  return stored;
+}
+
+export function setActiveTable(table: string | null) {
+  try {
+    if (table && table.trim()) {
+      sessionStorage.setItem(ACTIVE_TABLE_KEY, table.trim());
+      setOrderType('dine-in');
+    } else {
+      sessionStorage.removeItem(ACTIVE_TABLE_KEY);
+    }
+    window.dispatchEvent(new Event('tableSessionUpdated'));
+  } catch {}
+}
+
+export function getOrderType(): OrderType {
+  try {
+    const sessionStored = sessionStorage.getItem(ORDER_TYPE_SESSION_KEY) as OrderType | null;
+    if (sessionStored) return sessionStored;
+
+    const activeTable = getActiveTable();
+    const defaultType: OrderType = activeTable ? 'dine-in' : 'take-away';
+    sessionStorage.setItem(ORDER_TYPE_SESSION_KEY, defaultType);
+    localStorage.setItem(ORDER_TYPE_KEY, defaultType);
+    return defaultType;
+  } catch {
+    return 'take-away';
+  }
 }
 
 export function setOrderType(type: OrderType) {
-  localStorage.setItem(ORDER_TYPE_KEY, type);
+  try {
+    sessionStorage.setItem(ORDER_TYPE_SESSION_KEY, type);
+    localStorage.setItem(ORDER_TYPE_KEY, type);
+    window.dispatchEvent(new Event('orderTypeUpdated'));
+  } catch {}
 }
 
 export function clearOrderType() {
-  localStorage.removeItem(ORDER_TYPE_KEY);
+  try {
+    sessionStorage.removeItem(ORDER_TYPE_SESSION_KEY);
+    localStorage.removeItem(ORDER_TYPE_KEY);
+  } catch {}
 }
 
 // Order functions

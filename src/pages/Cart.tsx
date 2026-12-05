@@ -16,11 +16,13 @@ import {
   getCartTotal,
   getOrderType,
   setOrderType,
+  getActiveTable,
   CartItem,
   fetchMenuItems,
   MenuItem,
   addToCart,
 } from '@/lib/store';
+import { requestTableClean } from '@/lib/table-service';
 import CartItemCard from '@/components/CartItemCard';
 import CanteenClosedNotice from '@/components/CanteenClosedNotice';
 import { useKitchenStatus } from '@/lib/kitchen-status';
@@ -32,6 +34,8 @@ export default function Cart() {
   const [cart, setCart] = useState<CartItem[]>([]);
   const [total, setTotal] = useState(0);
   const [orderType, setOrderTypeState] = useState(() => getOrderType());
+  const [activeTable, setActiveTableState] = useState(() => getActiveTable());
+  const [cleanSent, setCleanSent] = useState(false);
   const [recommendations, setRecommendations] = useState<MenuItem[]>([]);
 
   const updateCart = () => {
@@ -43,6 +47,7 @@ export default function Cart() {
   useEffect(() => {
     updateCart();
     setOrderTypeState(getOrderType());
+    setActiveTableState(getActiveTable());
   }, []);
 
   // Fetch quick add recommendation snacks (items not already in cart)
@@ -122,17 +127,41 @@ export default function Cart() {
               Back to Menu
             </button>
 
-            {/* Order Type Switcher Button */}
-            <button
-              onClick={handleToggleOrderType}
-              className="text-xs font-bold bg-muted hover:bg-muted/80 text-foreground px-3 py-1.5 rounded-full border border-border/60 flex items-center gap-1.5 transition-all shadow-xs"
-            >
-              <UtensilsCrossed className="w-3.5 h-3.5 text-primary" />
-              <span>{orderTypeLabels[orderType]?.label || 'Dine In'}</span>
-              {orderType !== 'staff-delivery' && (
-                <span className="text-[10px] text-muted-foreground opacity-70">⇄ Switch</span>
+            {/* Order Type + Table Clean Actions */}
+            <div className="flex items-center gap-2">
+              {activeTable && (
+                <button
+                  type="button"
+                  onClick={async () => {
+                    await requestTableClean(activeTable);
+                    setCleanSent(true);
+                    toast.success(`Table clean request sent for ${activeTable}!`);
+                  }}
+                  className={`text-[11px] font-extrabold px-2.5 py-1.5 rounded-full border flex items-center gap-1 transition-all cursor-pointer ${
+                    cleanSent
+                      ? 'bg-emerald-600 text-white border-emerald-600'
+                      : 'bg-amber-500/15 text-amber-700 dark:text-amber-300 border-amber-500/30 hover:bg-amber-500 hover:text-white'
+                  }`}
+                >
+                  <Sparkles className="w-3 h-3" />
+                  <span>{cleanSent ? 'Sent ✓' : 'Clean Table'}</span>
+                </button>
               )}
-            </button>
+
+              <button
+                onClick={handleToggleOrderType}
+                className="text-xs font-bold bg-muted hover:bg-muted/80 text-foreground px-3 py-1.5 rounded-full border border-border/60 flex items-center gap-1.5 transition-all shadow-xs"
+              >
+                <UtensilsCrossed className="w-3.5 h-3.5 text-primary" />
+                <span>
+                  {orderTypeLabels[orderType]?.label || 'Take Away'}
+                  {orderType === 'dine-in' && activeTable ? ` (${activeTable})` : ''}
+                </span>
+                {orderType !== 'staff-delivery' && (
+                  <span className="text-[10px] text-muted-foreground opacity-70">⇄ Switch</span>
+                )}
+              </button>
+            </div>
           </div>
         </div>
       </div>
